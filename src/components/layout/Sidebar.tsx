@@ -1,0 +1,132 @@
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { 
+  Home, 
+  MessageSquare, 
+  BarChart3, 
+  Settings, 
+  Plus,
+  Instagram,
+  Facebook,
+  Users,
+  Zap
+} from "lucide-react";
+
+interface SidebarProps {
+  activeTab: string;
+  onTabChange: (tab: string) => void;
+}
+
+const Sidebar = ({ activeTab, onTabChange }: SidebarProps) => {
+  const [isCollapsed, setIsCollapsed] = useState(false);
+
+  const menuItems = [
+    { id: "dashboard", label: "Dashboard", icon: Home },
+    { id: "campaigns", label: "Campaigns", icon: MessageSquare, badge: "3" },
+    { id: "analytics", label: "Analytics", icon: BarChart3 },
+    { id: "accounts", label: "Accounts", icon: Users },
+    { id: "settings", label: "Settings", icon: Settings },
+  ];
+
+  const connectedAccounts = [
+    { type: "instagram", name: "@business_account", status: "active" },
+    { type: "facebook", name: "My Business Page", status: "active" },
+  ];
+
+  return (
+    <div className={`${isCollapsed ? 'w-16' : 'w-64'} transition-all duration-300 h-screen bg-card border-r border-border flex flex-col`}>
+      {/* Header */}
+      <div className="p-4 border-b border-border">
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 bg-gradient-primary rounded-lg flex items-center justify-center">
+            <Zap className="w-4 h-4 text-primary-foreground" />
+          </div>
+          {!isCollapsed && (
+            <div>
+              <h2 className="font-semibold text-card-foreground">AutoDM Pro</h2>
+              <p className="text-xs text-muted-foreground">Social Automation</p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Navigation */}
+      <div className="flex-1 p-2">
+        <div className="space-y-1">
+          {menuItems.map((item) => (
+            <Button
+              key={item.id}
+              variant={activeTab === item.id ? "secondary" : "ghost"}
+              className={`w-full justify-start ${isCollapsed ? 'px-2' : 'px-3'}`}
+              onClick={() => onTabChange(item.id)}
+            >
+              <item.icon className="w-4 h-4" />
+              {!isCollapsed && (
+                <>
+                  <span className="ml-2">{item.label}</span>
+                  {item.badge && (
+                    <Badge variant="secondary" className="ml-auto">
+                      {item.badge}
+                    </Badge>
+                  )}
+                </>
+              )}
+            </Button>
+          ))}
+        </div>
+
+        {/* Connected Accounts */}
+        {!isCollapsed && (
+          <div className="mt-6">
+            <h3 className="text-xs font-medium text-muted-foreground mb-2 px-3">
+              CONNECTED ACCOUNTS
+            </h3>
+            <div className="space-y-2">
+              {connectedAccounts.map((account, index) => (
+                <Card key={index} className="p-3 bg-gradient-card">
+                  <div className="flex items-center gap-2">
+                    {account.type === "instagram" ? (
+                      <Instagram className="w-4 h-4 text-primary" />
+                    ) : (
+                      <Facebook className="w-4 h-4 text-primary" />
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-medium text-card-foreground truncate">
+                        {account.name}
+                      </p>
+                      <div className="flex items-center gap-1">
+                        <div className="w-2 h-2 bg-success rounded-full"></div>
+                        <span className="text-xs text-muted-foreground">Active</span>
+                      </div>
+                    </div>
+                  </div>
+                </Card>
+              ))}
+              
+              <Button variant="outline" size="sm" className="w-full">
+                <Plus className="w-3 h-3 mr-1" />
+                Add Account
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Toggle Button */}
+      <div className="p-2 border-t border-border">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="w-full"
+          onClick={() => setIsCollapsed(!isCollapsed)}
+        >
+          {isCollapsed ? "→" : "←"}
+        </Button>
+      </div>
+    </div>
+  );
+};
+
+export default Sidebar;
