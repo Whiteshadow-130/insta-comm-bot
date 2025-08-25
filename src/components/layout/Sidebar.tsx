@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { supabase } from "@/integrations/supabase/client";
 import { 
   Home, 
   MessageSquare, 
@@ -11,7 +12,8 @@ import {
   Instagram,
   Facebook,
   Users,
-  Zap
+  Zap,
+  LogOut
 } from "lucide-react";
 
 interface SidebarProps {
@@ -114,8 +116,21 @@ const Sidebar = ({ activeTab, onTabChange }: SidebarProps) => {
         )}
       </div>
 
-      {/* Toggle Button */}
+      {/* Logout Button */}
       <div className="p-2 border-t border-border">
+        {!isCollapsed && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="w-full mb-2 text-destructive hover:text-destructive hover:bg-destructive/10"
+            onClick={async () => {
+              await supabase.auth.signOut();
+            }}
+          >
+            <LogOut className="w-4 h-4 mr-2" />
+            Sign Out
+          </Button>
+        )}
         <Button
           variant="ghost"
           size="sm"

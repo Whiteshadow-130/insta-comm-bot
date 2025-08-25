@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
 import { 
   Plus,
   Instagram,
@@ -22,51 +24,49 @@ import {
   Filter
 } from "lucide-react";
 
+interface Campaign {
+  id: string;
+  name: string;
+  platform: string;
+  status: string;
+  post_url: string;
+  post_id: string;
+  template: string;
+  created_at: string;
+  updated_at: string;
+}
+
 const CampaignManager = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [loading, setLoading] = useState(true);
+  const { toast } = useToast();
 
-  const campaigns = [
-    {
-      id: 1,
-      name: "Summer Sale Promotion",
-      platform: "instagram",
-      status: "active",
-      postUrl: "https://instagram.com/p/abc123",
-      template: "Hey {{username}}! 🌞 Thanks for your interest in our summer sale! Use code SUMMER20 for 20% off. Shop now: link.com/sale",
-      messagesSent: 456,
-      responseRate: 28.3,
-      leadsGenerated: 89,
-      createdAt: "2024-01-15",
-      lastActive: "2 hours ago"
-    },
-    {
-      id: 2,
-      name: "Product Launch Announcement",
-      platform: "facebook",
-      status: "active",
-      postUrl: "https://facebook.com/post/xyz789",
-      template: "Hi {{username}}! 🚀 Excited to see you're interested in our new product! Get early access here: link.com/early-access",
-      messagesSent: 234,
-      responseRate: 31.2,
-      leadsGenerated: 67,
-      createdAt: "2024-01-20",
-      lastActive: "5 minutes ago"
-    },
-    {
-      id: 3,
-      name: "Weekly Contest",
-      platform: "instagram",
-      status: "paused",
-      postUrl: "https://instagram.com/p/def456",
-      template: "Thanks for participating {{username}}! 🎉 Check your DMs for contest details and good luck!",
-      messagesSent: 123,
-      responseRate: 19.5,
-      leadsGenerated: 24,
-      createdAt: "2024-01-10",
-      lastActive: "1 day ago"
+  useEffect(() => {
+    fetchCampaigns();
+  }, []);
+
+  const fetchCampaigns = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('campaigns')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      setCampaigns(data || []);
+    } catch (error) {
+      console.error('Error fetching campaigns:', error);
+      toast({
+        title: "Error",
+        description: "Failed to load campaigns",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
     }
-  ];
+  };
 
   const filteredCampaigns = campaigns.filter(campaign =>
     campaign.name.toLowerCase().includes(searchTerm.toLowerCase())
@@ -145,13 +145,13 @@ const CampaignManager = () => {
                 
                 <div className="space-y-2">
                   <p className="text-sm text-muted-foreground">
-                    <strong>Post URL:</strong> {campaign.postUrl}
+                    <strong>Post URL:</strong> {campaign.post_url}
                   </p>
                   <p className="text-sm text-muted-foreground">
                     <strong>Template:</strong> {campaign.template}
                   </p>
                   <p className="text-sm text-muted-foreground">
-                    <strong>Last Active:</strong> {campaign.lastActive}
+                    <strong>Created:</strong> {new Date(campaign.created_at).toLocaleDateString()}
                   </p>
                 </div>
               </div>
@@ -163,21 +163,21 @@ const CampaignManager = () => {
                     <div className="flex items-center justify-center gap-1 text-primary mb-1">
                       <MessageSquare className="w-4 h-4" />
                     </div>
-                    <p className="text-xl font-bold text-card-foreground">{campaign.messagesSent}</p>
+                    <p className="text-xl font-bold text-card-foreground">0</p>
                     <p className="text-xs text-muted-foreground">Messages</p>
                   </div>
                   <div className="text-center">
                     <div className="flex items-center justify-center gap-1 text-accent mb-1">
                       <TrendingUp className="w-4 h-4" />
                     </div>
-                    <p className="text-xl font-bold text-card-foreground">{campaign.responseRate}%</p>
+                    <p className="text-xl font-bold text-card-foreground">0%</p>
                     <p className="text-xs text-muted-foreground">Response</p>
                   </div>
                   <div className="text-center">
                     <div className="flex items-center justify-center gap-1 text-success mb-1">
                       <Users className="w-4 h-4" />
                     </div>
-                    <p className="text-xl font-bold text-card-foreground">{campaign.leadsGenerated}</p>
+                    <p className="text-xl font-bold text-card-foreground">0</p>
                     <p className="text-xs text-muted-foreground">Leads</p>
                   </div>
                 </div>
@@ -234,16 +234,82 @@ const CampaignManager = () => {
 };
 
 const CreateCampaignForm = ({ onClose }: { onClose: () => void }) => {
+  const [formData, setFormData] = useState({
+    name: "",
+    platform: "",
+    post_url: "",
+    template: ""
+  });
+  const [loading, setLoading] = useState(false);
+  const { toast } = useToast();
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formData.name || !formData.platform || !formData.post_url || !formData.template) {
+      toast({
+        title: "Error",
+        description: "Please fill in all fields",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setLoading(true);
+    try {
+      // Extract post ID from URL
+      const postId = formData.post_url.split('/').pop() || '';
+      
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error('User not authenticated');
+
+      const { error } = await supabase
+        .from('campaigns')
+        .insert({
+          name: formData.name,
+          platform: formData.platform,
+          post_url: formData.post_url,
+          post_id: postId,
+          template: formData.template,
+          user_id: user.id,
+        });
+
+      if (error) throw error;
+
+      toast({
+        title: "Success",
+        description: "Campaign created successfully",
+      });
+      
+      onClose();
+      // Refresh campaigns list
+      window.location.reload();
+    } catch (error) {
+      console.error('Error creating campaign:', error);
+      toast({
+        title: "Error",
+        description: "Failed to create campaign",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
-    <div className="space-y-4">
+    <form onSubmit={handleSubmit} className="space-y-4">
       <div>
         <label className="text-sm font-medium text-card-foreground">Campaign Name</label>
-        <Input placeholder="Enter campaign name..." className="mt-1" />
+        <Input 
+          placeholder="Enter campaign name..." 
+          className="mt-1"
+          value={formData.name}
+          onChange={(e) => setFormData({...formData, name: e.target.value})}
+        />
       </div>
       
       <div>
         <label className="text-sm font-medium text-card-foreground">Platform</label>
-        <Select>
+        <Select value={formData.platform} onValueChange={(value) => setFormData({...formData, platform: value})}>
           <SelectTrigger className="mt-1">
             <SelectValue placeholder="Select platform" />
           </SelectTrigger>
@@ -256,7 +322,12 @@ const CreateCampaignForm = ({ onClose }: { onClose: () => void }) => {
 
       <div>
         <label className="text-sm font-medium text-card-foreground">Post URL</label>
-        <Input placeholder="https://instagram.com/p/..." className="mt-1" />
+        <Input 
+          placeholder="https://instagram.com/p/..." 
+          className="mt-1"
+          value={formData.post_url}
+          onChange={(e) => setFormData({...formData, post_url: e.target.value})}
+        />
       </div>
 
       <div>
@@ -264,6 +335,8 @@ const CreateCampaignForm = ({ onClose }: { onClose: () => void }) => {
         <Textarea 
           placeholder="Hey {{username}}! Thanks for your comment..."
           className="mt-1 min-h-24"
+          value={formData.template}
+          onChange={(e) => setFormData({...formData, template: e.target.value})}
         />
         <p className="text-xs text-muted-foreground mt-1">
           Use {"{username}"} for personalization
@@ -271,14 +344,14 @@ const CreateCampaignForm = ({ onClose }: { onClose: () => void }) => {
       </div>
 
       <div className="flex gap-3 pt-4">
-        <Button variant="hero" className="flex-1">
-          Create Campaign
+        <Button type="submit" variant="hero" className="flex-1" disabled={loading}>
+          {loading ? "Creating..." : "Create Campaign"}
         </Button>
-        <Button variant="outline" className="flex-1" onClick={onClose}>
+        <Button type="button" variant="outline" className="flex-1" onClick={onClose}>
           Cancel
         </Button>
       </div>
-    </div>
+    </form>
   );
 };
 
