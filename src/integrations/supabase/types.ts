@@ -14,7 +14,166 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      campaigns: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          platform: string
+          post_id: string
+          post_url: string
+          status: string
+          template: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          platform: string
+          post_id: string
+          post_url: string
+          status?: string
+          template: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          platform?: string
+          post_id?: string
+          post_url?: string
+          status?: string
+          template?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      events: {
+        Row: {
+          campaign_id: string
+          comment_id: string
+          comment_text: string
+          commenter_id: string
+          commenter_name: string
+          created_at: string
+          id: string
+          post_id: string
+          processed: boolean
+        }
+        Insert: {
+          campaign_id: string
+          comment_id: string
+          comment_text: string
+          commenter_id: string
+          commenter_name: string
+          created_at?: string
+          id?: string
+          post_id: string
+          processed?: boolean
+        }
+        Update: {
+          campaign_id?: string
+          comment_id?: string
+          comment_text?: string
+          commenter_id?: string
+          commenter_name?: string
+          created_at?: string
+          id?: string
+          post_id?: string
+          processed?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "events_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      messages: {
+        Row: {
+          campaign_id: string
+          comment_id: string | null
+          comment_text: string | null
+          id: string
+          message_text: string
+          recipient_id: string
+          recipient_name: string | null
+          sent_at: string
+          status: string
+        }
+        Insert: {
+          campaign_id: string
+          comment_id?: string | null
+          comment_text?: string | null
+          id?: string
+          message_text: string
+          recipient_id: string
+          recipient_name?: string | null
+          sent_at?: string
+          status?: string
+        }
+        Update: {
+          campaign_id?: string
+          comment_id?: string | null
+          comment_text?: string | null
+          id?: string
+          message_text?: string
+          recipient_id?: string
+          recipient_name?: string | null
+          sent_at?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "messages_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          created_at: string
+          display_name: string | null
+          facebook_access_token: string | null
+          facebook_page_id: string | null
+          id: string
+          instagram_account_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          display_name?: string | null
+          facebook_access_token?: string | null
+          facebook_page_id?: string | null
+          id?: string
+          instagram_account_id?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          display_name?: string | null
+          facebook_access_token?: string | null
+          facebook_page_id?: string | null
+          id?: string
+          instagram_account_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
