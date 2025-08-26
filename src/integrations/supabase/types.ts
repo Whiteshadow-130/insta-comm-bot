@@ -14,6 +14,47 @@ export type Database = {
   }
   public: {
     Tables: {
+      automation_rules: {
+        Row: {
+          campaign_id: string
+          check_follow_status: boolean
+          created_at: string
+          dm_template: string
+          id: string
+          is_active: boolean
+          trigger_comment: string
+          updated_at: string
+        }
+        Insert: {
+          campaign_id: string
+          check_follow_status?: boolean
+          created_at?: string
+          dm_template: string
+          id?: string
+          is_active?: boolean
+          trigger_comment: string
+          updated_at?: string
+        }
+        Update: {
+          campaign_id?: string
+          check_follow_status?: boolean
+          created_at?: string
+          dm_template?: string
+          id?: string
+          is_active?: boolean
+          trigger_comment?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "automation_rules_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campaigns: {
         Row: {
           created_at: string
@@ -48,6 +89,45 @@ export type Database = {
           post_url?: string
           status?: string
           template?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      connected_accounts: {
+        Row: {
+          access_token: string
+          account_id: string
+          account_name: string
+          created_at: string
+          id: string
+          is_active: boolean
+          page_id: string | null
+          platform: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          access_token: string
+          account_id: string
+          account_name: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          page_id?: string | null
+          platform: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          access_token?: string
+          account_id?: string
+          account_name?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          page_id?: string | null
+          platform?: string
           updated_at?: string
           user_id?: string
         }
@@ -173,6 +253,53 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      social_posts: {
+        Row: {
+          connected_account_id: string
+          created_at: string
+          fetched_at: string
+          id: string
+          platform: string
+          post_content: string | null
+          post_id: string
+          post_image_url: string | null
+          post_url: string
+          user_id: string
+        }
+        Insert: {
+          connected_account_id: string
+          created_at?: string
+          fetched_at?: string
+          id?: string
+          platform: string
+          post_content?: string | null
+          post_id: string
+          post_image_url?: string | null
+          post_url: string
+          user_id: string
+        }
+        Update: {
+          connected_account_id?: string
+          created_at?: string
+          fetched_at?: string
+          id?: string
+          platform?: string
+          post_content?: string | null
+          post_id?: string
+          post_image_url?: string | null
+          post_url?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "social_posts_connected_account_id_fkey"
+            columns: ["connected_account_id"]
+            isOneToOne: false
+            referencedRelation: "connected_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {

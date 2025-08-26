@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { 
@@ -14,82 +15,106 @@ import {
   MessageSquare,
   TrendingUp,
   ExternalLink,
-  Settings
+  Settings,
+  RefreshCw,
+  Link
 } from "lucide-react";
 
-interface Account {
+interface ConnectedAccount {
+  id: string;
   platform: string;
   account_name: string;
-  campaign_count: number;
-  total_messages: number;
-  last_used: string;
-  campaigns: string[];
+  account_id: string;
+  is_active: boolean;
+  created_at: string;
+  post_count?: number;
+  campaign_count?: number;
 }
 
 const AccountsPage = () => {
   const [searchTerm, setSearchTerm] = useState("");
-  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [accounts, setAccounts] = useState<ConnectedAccount[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isConnectDialogOpen, setIsConnectDialogOpen] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
-    fetchContactedAccounts();
+    fetchConnectedAccounts();
   }, []);
 
-  const fetchContactedAccounts = async () => {
+  const fetchConnectedAccounts = async () => {
     try {
-      // Fetch campaigns to get contacted accounts
-      const { data: campaigns, error } = await supabase
-        .from('campaigns')
-        .select('platform, name, post_url, created_at');
+      const { data, error } = await supabase
+        .from('connected_accounts')
+        .select(`
+          *,
+          social_posts(count),
+          campaigns(count)
+        `)
+        .eq('is_active', true)
+        .order('created_at', { ascending: false });
 
       if (error) throw error;
 
-      // Extract unique accounts from campaigns
-      const accountMap = new Map<string, Account>();
+      // Transform data to include counts
+      const transformedData = data?.map(account => ({
+        ...account,
+        post_count: account.social_posts?.length || 0,
+        campaign_count: account.campaigns?.length || 0
+      })) || [];
 
-      campaigns?.forEach((campaign) => {
-        // Extract account name from post URL
-        let accountName = '';
-        if (campaign.platform === 'instagram') {
-          const match = campaign.post_url.match(/instagram\.com\/([^\/]+)/);
-          accountName = match ? `@${match[1]}` : 'Unknown Account';
-        } else if (campaign.platform === 'facebook') {
-          const match = campaign.post_url.match(/facebook\.com\/([^\/]+)/);
-          accountName = match ? match[1] : 'Unknown Page';
-        }
-
-        const accountKey = `${campaign.platform}-${accountName}`;
-        
-        if (accountMap.has(accountKey)) {
-          const existing = accountMap.get(accountKey)!;
-          existing.campaign_count += 1;
-          existing.campaigns.push(campaign.name);
-          if (new Date(campaign.created_at) > new Date(existing.last_used)) {
-            existing.last_used = campaign.created_at;
-          }
-        } else {
-          accountMap.set(accountKey, {
-            platform: campaign.platform,
-            account_name: accountName,
-            campaign_count: 1,
-            total_messages: 0, // Will be updated with actual message count
-            last_used: campaign.created_at,
-            campaigns: [campaign.name]
-          });
-        }
-      });
-
-      setAccounts(Array.from(accountMap.values()));
+      setAccounts(transformedData);
     } catch (error) {
-      console.error('Error fetching accounts:', error);
+      console.error('Error fetching connected accounts:', error);
       toast({
         title: "Error",
-        description: "Failed to load contacted accounts",
+        description: "Failed to load connected accounts",
         variant: "destructive",
       });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleConnectFacebook = () => {
+    // Redirect to Facebook OAuth
+    const facebookAppId = 'YOUR_FACEBOOK_APP_ID'; // You'll need to replace this
+    const redirectUri = encodeURIComponent(window.location.origin + '/auth/facebook/callback');
+    const scope = 'pages_show_list,pages_read_engagement,pages_manage_posts,instagram_basic,instagram_manage_comments';
+    
+    const facebookAuthUrl = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${facebookAppId}&redirect_uri=${redirectUri}&scope=${scope}&response_type=code`;
+    
+    window.location.href = facebookAuthUrl;
+  };
+
+  const fetchAccountPosts = async (accountId: string) => {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) return;
+
+      const response = await supabase.functions.invoke('fetch-posts', {
+        body: { accountId },
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+        },
+      });
+
+      if (response.error) throw response.error;
+
+      toast({
+        title: "Success",
+        description: `Fetched ${response.data.total} posts`,
+      });
+
+      // Refresh accounts to show updated post count
+      fetchConnectedAccounts();
+    } catch (error) {
+      console.error('Error fetching posts:', error);
+      toast({
+        title: "Error",
+        description: "Failed to fetch posts",
+        variant: "destructive",
+      });
     }
   };
 
@@ -117,10 +142,32 @@ const AccountsPage = () => {
           <p className="text-muted-foreground">Facebook and Instagram accounts used in your campaigns</p>
         </div>
         
-        <Button variant="hero" size="lg">
-          <Plus className="w-4 h-4 mr-2" />
-          Connect Account
-        </Button>
+        <Dialog open={isConnectDialogOpen} onOpenChange={setIsConnectDialogOpen}>
+          <DialogTrigger asChild>
+            <Button variant="hero" size="lg">
+              <Plus className="w-4 h-4 mr-2" />
+              Connect Account
+            </Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Connect Social Media Account</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              <p className="text-muted-foreground">
+                Connect your Facebook and Instagram accounts to start creating automated DM campaigns.
+              </p>
+              <Button 
+                onClick={handleConnectFacebook} 
+                variant="hero" 
+                className="w-full"
+              >
+                <Facebook className="w-4 h-4 mr-2" />
+                Connect Facebook & Instagram
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
 
       {/* Search */}
@@ -154,14 +201,28 @@ const AccountsPage = () => {
                   )}
                   <div>
                     <CardTitle className="text-lg">{account.account_name}</CardTitle>
-                    <Badge variant="secondary" className="mt-1">
-                      {account.platform}
-                    </Badge>
+                    <div className="flex items-center gap-2 mt-1">
+                      <Badge variant="secondary">
+                        {account.platform}
+                      </Badge>
+                      <Badge variant={account.is_active ? "default" : "destructive"}>
+                        {account.is_active ? "Active" : "Inactive"}
+                      </Badge>
+                    </div>
                   </div>
                 </div>
-                <Button variant="ghost" size="sm">
-                  <Settings className="w-4 h-4" />
-                </Button>
+                <div className="flex gap-1">
+                  <Button 
+                    variant="ghost" 
+                    size="sm"
+                    onClick={() => fetchAccountPosts(account.id)}
+                  >
+                    <RefreshCw className="w-4 h-4" />
+                  </Button>
+                  <Button variant="ghost" size="sm">
+                    <Settings className="w-4 h-4" />
+                  </Button>
+                </div>
               </div>
             </CardHeader>
 
@@ -172,56 +233,48 @@ const AccountsPage = () => {
                   <div className="flex items-center justify-center gap-1 text-primary mb-1">
                     <MessageSquare className="w-3 h-3" />
                   </div>
-                  <p className="text-lg font-bold text-card-foreground">{account.campaign_count}</p>
-                  <p className="text-xs text-muted-foreground">Campaigns</p>
+                  <p className="text-lg font-bold text-card-foreground">{account.post_count || 0}</p>
+                  <p className="text-xs text-muted-foreground">Posts</p>
                 </div>
                 <div>
                   <div className="flex items-center justify-center gap-1 text-accent mb-1">
                     <TrendingUp className="w-3 h-3" />
                   </div>
-                  <p className="text-lg font-bold text-card-foreground">{account.total_messages}</p>
-                  <p className="text-xs text-muted-foreground">Messages</p>
+                  <p className="text-lg font-bold text-card-foreground">{account.campaign_count || 0}</p>
+                  <p className="text-xs text-muted-foreground">Campaigns</p>
                 </div>
                 <div>
                   <div className="flex items-center justify-center gap-1 text-success mb-1">
                     <Users className="w-3 h-3" />
                   </div>
                   <p className="text-lg font-bold text-card-foreground">0</p>
-                  <p className="text-xs text-muted-foreground">Leads</p>
+                  <p className="text-xs text-muted-foreground">Messages</p>
                 </div>
               </div>
 
-              {/* Last Used */}
+              {/* Last Connected */}
               <div className="text-center">
                 <p className="text-sm text-muted-foreground">
-                  Last used: {new Date(account.last_used).toLocaleDateString()}
+                  Connected: {new Date(account.created_at).toLocaleDateString()}
                 </p>
               </div>
 
-              {/* Campaigns Used In */}
+              {/* Account Info */}
               <div>
-                <p className="text-sm font-medium text-card-foreground mb-2">Campaigns used in:</p>
-                <div className="space-y-1">
-                  {account.campaigns.slice(0, 3).map((campaign, idx) => (
-                    <div key={idx} className="flex items-center justify-between text-xs">
-                      <span className="text-muted-foreground truncate">{campaign}</span>
-                      <ExternalLink className="w-3 h-3 text-muted-foreground" />
-                    </div>
-                  ))}
-                  {account.campaigns.length > 3 && (
-                    <p className="text-xs text-muted-foreground">
-                      +{account.campaigns.length - 3} more campaigns
-                    </p>
-                  )}
-                </div>
+                <p className="text-sm font-medium text-card-foreground mb-2">Account ID:</p>
+                <p className="text-xs text-muted-foreground font-mono bg-muted p-2 rounded">
+                  {account.account_id}
+                </p>
               </div>
 
               {/* Actions */}
               <div className="flex gap-2 pt-2">
                 <Button variant="outline" size="sm" className="flex-1">
-                  View Details
+                  <Link className="w-3 h-3 mr-1" />
+                  View Posts
                 </Button>
                 <Button variant="outline" size="sm" className="flex-1">
+                  <TrendingUp className="w-3 h-3 mr-1" />
                   Analytics
                 </Button>
               </div>
@@ -233,13 +286,13 @@ const AccountsPage = () => {
       {filteredAccounts.length === 0 && (
         <Card className="p-12 text-center">
           <Users className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-          <h3 className="text-lg font-medium text-card-foreground mb-2">No contacted accounts found</h3>
+          <h3 className="text-lg font-medium text-card-foreground mb-2">No connected accounts found</h3>
           <p className="text-muted-foreground mb-4">
-            {searchTerm ? "Try adjusting your search terms" : "Create campaigns to start contacting accounts"}
+            {searchTerm ? "Try adjusting your search terms" : "Connect your Facebook and Instagram accounts to start creating automated campaigns"}
           </p>
-          <Button variant="hero">
+          <Button variant="hero" onClick={() => setIsConnectDialogOpen(true)}>
             <Plus className="w-4 h-4 mr-2" />
-            Create Campaign
+            Connect Account
           </Button>
         </Card>
       )}
