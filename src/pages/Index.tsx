@@ -4,6 +4,7 @@ import Sidebar from "@/components/layout/Sidebar";
 import DashboardOverview from "@/components/dashboard/DashboardOverview";
 import CampaignManager from "@/components/campaigns/CampaignManager";
 import AnalyticsView from "@/components/analytics/AnalyticsView";
+import AccountsPage from "@/components/accounts/AccountsPage";
 import { supabase } from "@/integrations/supabase/client";
 import { User } from "@supabase/supabase-js";
 
@@ -60,7 +61,7 @@ const Index = () => {
       case "analytics":
         return <AnalyticsView />;
       case "accounts":
-        return <div className="p-6 text-center text-muted-foreground">Accounts management coming soon...</div>;
+        return <AccountsPage />;
       case "settings":
         return <div className="p-6 text-center text-muted-foreground">Settings panel coming soon...</div>;
       default:
