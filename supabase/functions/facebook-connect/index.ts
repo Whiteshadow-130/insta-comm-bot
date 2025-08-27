@@ -34,7 +34,18 @@ Deno.serve(async (req) => {
 
     // If this is a GET request, return the OAuth URL
     if (req.method === 'GET' || req.method === 'POST') {
-      const requestBody = req.method === 'POST' ? await req.json() : {}
+      let requestBody = {}
+      
+      // Only try to parse JSON if there's a body
+      if (req.method === 'POST') {
+        try {
+          const text = await req.text()
+          requestBody = text ? JSON.parse(text) : {}
+        } catch (e) {
+          // If parsing fails, assume empty body
+          requestBody = {}
+        }
+      }
       
       // If no userAccessToken provided, return the auth URL for OAuth flow
       if (!requestBody.userAccessToken) {
