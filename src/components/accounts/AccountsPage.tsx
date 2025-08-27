@@ -76,15 +76,34 @@ const AccountsPage = () => {
     }
   };
 
-  const handleConnectFacebook = () => {
-    // Redirect to Facebook OAuth
-    const facebookAppId = 'YOUR_FACEBOOK_APP_ID'; // You'll need to replace this
-    const redirectUri = encodeURIComponent(window.location.origin + '/auth/facebook/callback');
-    const scope = 'pages_show_list,pages_read_engagement,pages_manage_posts,instagram_basic,instagram_manage_comments';
-    
-    const facebookAuthUrl = `https://www.facebook.com/v18.0/dialog/oauth?client_id=${facebookAppId}&redirect_uri=${redirectUri}&scope=${scope}&response_type=code`;
-    
-    window.location.href = facebookAuthUrl;
+  const handleConnectFacebook = async () => {
+    try {
+      // Get the Facebook App ID from the backend
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) return;
+
+      const response = await supabase.functions.invoke('facebook-connect', {
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+        },
+      });
+
+      if (response.error) {
+        throw response.error;
+      }
+
+      // Redirect to the Facebook OAuth URL returned by the function
+      if (response.data?.authUrl) {
+        window.location.href = response.data.authUrl;
+      }
+    } catch (error) {
+      console.error('Error initiating Facebook connection:', error);
+      toast({
+        title: "Error",
+        description: "Failed to initiate Facebook connection",
+        variant: "destructive",
+      });
+    }
   };
 
   const fetchAccountPosts = async (accountId: string) => {
