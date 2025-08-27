@@ -48,8 +48,8 @@ const AccountsPage = () => {
         .from('connected_accounts')
         .select(`
           *,
-          social_posts(count),
-          campaigns(count)
+          social_posts!connected_account_id(count),
+          campaigns!connected_account_id(count)
         `)
         .eq('is_active', true)
         .order('created_at', { ascending: false });

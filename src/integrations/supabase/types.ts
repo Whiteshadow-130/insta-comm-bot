@@ -57,6 +57,7 @@ export type Database = {
       }
       campaigns: {
         Row: {
+          connected_account_id: string | null
           created_at: string
           id: string
           name: string
@@ -69,6 +70,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          connected_account_id?: string | null
           created_at?: string
           id?: string
           name: string
@@ -81,6 +83,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          connected_account_id?: string | null
           created_at?: string
           id?: string
           name?: string
@@ -92,7 +95,15 @@ export type Database = {
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "campaigns_connected_account_id_fkey"
+            columns: ["connected_account_id"]
+            isOneToOne: false
+            referencedRelation: "connected_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       connected_accounts: {
         Row: {
