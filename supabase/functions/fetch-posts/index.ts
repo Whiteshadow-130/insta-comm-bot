@@ -14,7 +14,7 @@ Deno.serve(async (req) => {
   try {
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_ANON_KEY') ?? ''
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     )
 
     // Get the authorization header and verify the user
@@ -28,10 +28,12 @@ Deno.serve(async (req) => {
     )
 
     if (authError || !user) {
+      console.error('Auth error:', authError)
       throw new Error('Invalid authorization')
     }
 
     const { accountId } = await req.json()
+    console.log('Fetching posts for account:', { accountId, userId: user.id })
 
     // Get connected account details
     const { data: account, error: accountError } = await supabase
@@ -41,7 +43,10 @@ Deno.serve(async (req) => {
       .eq('user_id', user.id)
       .single()
 
+    console.log('Account lookup result:', { account, accountError })
+
     if (accountError || !account) {
+      console.error('Account not found:', { accountError, accountId, userId: user.id })
       throw new Error('Connected account not found')
     }
 
@@ -49,10 +54,16 @@ Deno.serve(async (req) => {
 
     if (account.platform === 'facebook') {
       // Fetch Facebook posts
+      console.log('Fetching Facebook posts for account:', account.account_id)
       const response = await fetch(
         `https://graph.facebook.com/${account.account_id}/posts?fields=id,message,created_time,permalink_url,full_picture&limit=50&access_token=${account.access_token}`
       )
       const data = await response.json()
+      
+      if (data.error) {
+        console.error('Facebook API error:', data.error)
+        throw new Error(`Facebook API error: ${data.error.message}`)
+      }
       
       posts = data.data?.map((post: any) => ({
         platform: 'facebook',
@@ -65,10 +76,16 @@ Deno.serve(async (req) => {
 
     } else if (account.platform === 'instagram') {
       // Fetch Instagram posts
+      console.log('Fetching Instagram posts for account:', account.account_id)
       const response = await fetch(
         `https://graph.facebook.com/${account.account_id}/media?fields=id,caption,media_type,media_url,permalink,timestamp&limit=50&access_token=${account.access_token}`
       )
       const data = await response.json()
+      
+      if (data.error) {
+        console.error('Instagram API error:', data.error)
+        throw new Error(`Instagram API error: ${data.error.message}`)
+      }
       
       posts = data.data?.map((post: any) => ({
         platform: 'instagram',
@@ -79,6 +96,8 @@ Deno.serve(async (req) => {
         created_at: post.timestamp,
       })) || []
     }
+
+    console.log(`Fetched ${posts.length} posts from ${account.platform}`)
 
     // Store posts in database
     const storedPosts = []
