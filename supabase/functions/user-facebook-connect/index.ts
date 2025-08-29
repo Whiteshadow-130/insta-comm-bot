@@ -27,7 +27,7 @@ Deno.serve(async (req) => {
   try {
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_ANON_KEY') ?? ''
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     )
 
     // Get the authorization header and verify the user
@@ -41,6 +41,7 @@ Deno.serve(async (req) => {
     )
 
     if (authError || !user) {
+      console.error('Auth error:', authError)
       throw new Error('Invalid authorization')
     }
 
@@ -51,6 +52,8 @@ Deno.serve(async (req) => {
       throw new Error('Facebook App ID is required')
     }
 
+    console.log('Looking for app:', { userId: user.id, facebookAppId })
+
     // Get user's Facebook app credentials
     const { data: userApp, error: appError } = await supabase
       .from('user_facebook_apps')
@@ -60,7 +63,10 @@ Deno.serve(async (req) => {
       .eq('is_active', true)
       .single()
 
+    console.log('Query result:', { userApp, appError })
+
     if (appError || !userApp) {
+      console.error('App lookup failed:', { appError, userApp, userId: user.id, facebookAppId })
       throw new Error('Facebook app credentials not found or invalid')
     }
 
