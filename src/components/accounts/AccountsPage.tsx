@@ -4,8 +4,11 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import FacebookAppForm from "./FacebookAppForm";
+import UserFacebookApps from "./UserFacebookApps";
 import { 
   Instagram,
   Facebook,
@@ -106,6 +109,40 @@ const AccountsPage = () => {
     }
   };
 
+  const handleConnectWithUserApp = async (facebookAppId: string) => {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) return;
+
+      const response = await supabase.functions.invoke('user-facebook-connect', {
+        body: { facebookAppId },
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+        },
+      });
+
+      if (response.error) {
+        throw response.error;
+      }
+
+      toast({
+        title: "Success",
+        description: `Connected ${response.data.totalAccounts} accounts successfully`,
+      });
+
+      // Refresh accounts and close dialog
+      fetchConnectedAccounts();
+      setIsConnectDialogOpen(false);
+    } catch (error) {
+      console.error('Error connecting with user app:', error);
+      toast({
+        title: "Error",
+        description: error.message || "Failed to connect accounts",
+        variant: "destructive",
+      });
+    }
+  };
+
   const fetchAccountPosts = async (accountId: string) => {
     try {
       const { data: { session } } = await supabase.auth.getSession();
@@ -168,23 +205,46 @@ const AccountsPage = () => {
               Connect Account
             </Button>
           </DialogTrigger>
-          <DialogContent>
+          <DialogContent className="max-w-2xl">
             <DialogHeader>
               <DialogTitle>Connect Social Media Account</DialogTitle>
             </DialogHeader>
-            <div className="space-y-4">
-              <p className="text-muted-foreground">
-                Connect your Facebook and Instagram accounts to start creating automated DM campaigns.
-              </p>
-              <Button 
-                onClick={handleConnectFacebook} 
-                variant="hero" 
-                className="w-full"
-              >
-                <Facebook className="w-4 h-4 mr-2" />
-                Connect Facebook & Instagram
-              </Button>
-            </div>
+            <Tabs defaultValue="connect" className="w-full">
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="connect">Connect Accounts</TabsTrigger>
+                <TabsTrigger value="add-app">Add New App</TabsTrigger>
+              </TabsList>
+              
+              <TabsContent value="connect" className="space-y-4">
+                <UserFacebookApps onConnectWithApp={handleConnectWithUserApp} />
+              </TabsContent>
+              
+              <TabsContent value="add-app" className="space-y-4">
+                <FacebookAppForm onSuccess={() => {
+                  setIsConnectDialogOpen(false);
+                  fetchConnectedAccounts();
+                }} />
+              </TabsContent>
+              
+              <TabsContent value="legacy" className="space-y-4">
+                <div className="text-center p-6 border border-destructive rounded-lg bg-destructive/5">
+                  <h3 className="font-semibold text-destructive mb-2">Legacy Method Deprecated</h3>
+                  <p className="text-sm text-muted-foreground mb-4">
+                    Facebook no longer allows combining login API with Instagram Page API. 
+                    Please use your own Facebook app instead.
+                  </p>
+                  <Button 
+                    onClick={handleConnectFacebook} 
+                    variant="outline"
+                    disabled
+                    className="w-full"
+                  >
+                    <Facebook className="w-4 h-4 mr-2" />
+                    Connect Facebook & Instagram (Disabled)
+                  </Button>
+                </div>
+              </TabsContent>
+            </Tabs>
           </DialogContent>
         </Dialog>
       </div>

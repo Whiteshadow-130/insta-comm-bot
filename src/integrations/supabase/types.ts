@@ -312,6 +312,42 @@ export type Database = {
           },
         ]
       }
+      user_facebook_apps: {
+        Row: {
+          access_token: string
+          app_id: string
+          app_name: string | null
+          app_secret: string
+          created_at: string
+          id: string
+          is_active: boolean
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          access_token: string
+          app_id: string
+          app_name?: string | null
+          app_secret: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          access_token?: string
+          app_id?: string
+          app_name?: string | null
+          app_secret?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

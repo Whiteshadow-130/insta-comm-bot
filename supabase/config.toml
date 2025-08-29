@@ -62,3 +62,6 @@ verify_jwt = true
 
 [functions.webhook-handler]
 verify_jwt = false
+
+[functions.user-facebook-connect]
+verify_jwt = true
