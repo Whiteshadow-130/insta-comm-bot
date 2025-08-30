@@ -3,11 +3,13 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import PostSelector from "./PostSelector";
+import CommentConditions from "./CommentConditions";
+import DMTemplateManager from "./DMTemplateManager";
 import { 
   Plus,
   Instagram,
@@ -236,19 +238,64 @@ const CampaignManager = () => {
 const CreateCampaignForm = ({ onClose }: { onClose: () => void }) => {
   const [formData, setFormData] = useState({
     name: "",
-    platform: "",
-    post_url: "",
-    template: ""
+    connected_account_id: "",
   });
+  const [selectedPost, setSelectedPost] = useState<{
+    post_id: string;
+    post_url: string;
+    platform: string;
+    connected_account_id: string;
+  } | null>(null);
+  const [commentConditions, setCommentConditions] = useState({
+    type: 'any' as 'any' | 'keywords',
+    keywords: [] as string[],
+    checkFollowStatus: true
+  });
+  const [selectedTemplate, setSelectedTemplate] = useState("");
+  const [customTemplate, setCustomTemplate] = useState("");
+  const [currentStep, setCurrentStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!formData.name || !formData.platform || !formData.post_url || !formData.template) {
+  const handleTemplateSelect = (templateId: string, content: string) => {
+    setSelectedTemplate(templateId);
+    setCustomTemplate(content);
+  };
+
+  const handleSubmit = async () => {
+    // Validation
+    if (!formData.name.trim()) {
       toast({
         title: "Error",
-        description: "Please fill in all fields",
+        description: "Please enter a campaign name",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!selectedPost) {
+      toast({
+        title: "Error",
+        description: "Please select a post",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (commentConditions.type === 'keywords' && commentConditions.keywords.length === 0) {
+      toast({
+        title: "Error",
+        description: "Please add at least one keyword for monitoring",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const template = selectedTemplate ? customTemplate : customTemplate;
+    if (!template.trim()) {
+      toast({
+        title: "Error",
+        description: "Please select or create a DM template",
         variant: "destructive",
       });
       return;
@@ -256,24 +303,39 @@ const CreateCampaignForm = ({ onClose }: { onClose: () => void }) => {
 
     setLoading(true);
     try {
-      // Extract post ID from URL
-      const postId = formData.post_url.split('/').pop() || '';
-      
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error('User not authenticated');
 
-      const { error } = await supabase
+      // Create campaign
+      const { data: campaign, error: campaignError } = await supabase
         .from('campaigns')
         .insert({
           name: formData.name,
-          platform: formData.platform,
-          post_url: formData.post_url,
-          post_id: postId,
-          template: formData.template,
+          platform: selectedPost.platform,
+          post_url: selectedPost.post_url,
+          post_id: selectedPost.post_id,
+          template: template,
           user_id: user.id,
+          connected_account_id: selectedPost.connected_account_id,
+          status: 'active'
+        })
+        .select()
+        .single();
+
+      if (campaignError) throw campaignError;
+
+      // Create automation rule
+      const { error: ruleError } = await supabase
+        .from('automation_rules')
+        .insert({
+          campaign_id: campaign.id,
+          trigger_comment: commentConditions.type === 'any' ? '' : commentConditions.keywords.join(','),
+          dm_template: template,
+          check_follow_status: commentConditions.checkFollowStatus,
+          is_active: true
         });
 
-      if (error) throw error;
+      if (ruleError) throw ruleError;
 
       toast({
         title: "Success",
@@ -295,63 +357,145 @@ const CreateCampaignForm = ({ onClose }: { onClose: () => void }) => {
     }
   };
 
+  const canProceedToStep = (step: number) => {
+    switch (step) {
+      case 2:
+        return formData.name.trim() !== "";
+      case 3:
+        return selectedPost !== null;
+      case 4:
+        return commentConditions.type === 'any' || commentConditions.keywords.length > 0;
+      default:
+        return true;
+    }
+  };
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div>
-        <label className="text-sm font-medium text-card-foreground">Campaign Name</label>
-        <Input 
-          placeholder="Enter campaign name..." 
-          className="mt-1"
-          value={formData.name}
-          onChange={(e) => setFormData({...formData, name: e.target.value})}
-        />
-      </div>
-      
-      <div>
-        <label className="text-sm font-medium text-card-foreground">Platform</label>
-        <Select value={formData.platform} onValueChange={(value) => setFormData({...formData, platform: value})}>
-          <SelectTrigger className="mt-1">
-            <SelectValue placeholder="Select platform" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="instagram">Instagram</SelectItem>
-            <SelectItem value="facebook">Facebook</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-
-      <div>
-        <label className="text-sm font-medium text-card-foreground">Post URL</label>
-        <Input 
-          placeholder="https://instagram.com/p/..." 
-          className="mt-1"
-          value={formData.post_url}
-          onChange={(e) => setFormData({...formData, post_url: e.target.value})}
-        />
+    <div className="space-y-6">
+      {/* Progress Steps */}
+      <div className="flex items-center justify-between mb-6">
+        {[1, 2, 3, 4].map((step) => (
+          <div key={step} className="flex items-center">
+            <div
+              className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium transition-colors ${
+                step <= currentStep
+                  ? 'bg-primary text-primary-foreground'
+                  : 'bg-muted text-muted-foreground'
+              }`}
+            >
+              {step}
+            </div>
+            {step < 4 && (
+              <div
+                className={`w-16 h-0.5 mx-2 transition-colors ${
+                  step < currentStep ? 'bg-primary' : 'bg-muted'
+                }`}
+              />
+            )}
+          </div>
+        ))}
       </div>
 
-      <div>
-        <label className="text-sm font-medium text-card-foreground">DM Template</label>
-        <Textarea 
-          placeholder="Hey {{username}}! Thanks for your comment..."
-          className="mt-1 min-h-24"
-          value={formData.template}
-          onChange={(e) => setFormData({...formData, template: e.target.value})}
-        />
-        <p className="text-xs text-muted-foreground mt-1">
-          Use {"{username}"} for personalization
-        </p>
-      </div>
+      {/* Step Content */}
+      {currentStep === 1 && (
+        <div className="space-y-4">
+          <div className="text-center mb-6">
+            <h3 className="text-lg font-semibold text-card-foreground">Campaign Details</h3>
+            <p className="text-sm text-muted-foreground">Give your campaign a name</p>
+          </div>
+          <div>
+            <label className="text-sm font-medium text-card-foreground">Campaign Name</label>
+            <Input 
+              placeholder="Enter campaign name..." 
+              className="mt-1"
+              value={formData.name}
+              onChange={(e) => setFormData({...formData, name: e.target.value})}
+            />
+          </div>
+        </div>
+      )}
 
-      <div className="flex gap-3 pt-4">
-        <Button type="submit" variant="hero" className="flex-1" disabled={loading}>
-          {loading ? "Creating..." : "Create Campaign"}
-        </Button>
-        <Button type="button" variant="outline" className="flex-1" onClick={onClose}>
+      {currentStep === 2 && (
+        <div className="space-y-4">
+          <div className="text-center mb-6">
+            <h3 className="text-lg font-semibold text-card-foreground">Select Post</h3>
+            <p className="text-sm text-muted-foreground">Choose which post to monitor for comments</p>
+          </div>
+          <PostSelector 
+            onPostSelect={setSelectedPost}
+            selectedPost={selectedPost}
+          />
+        </div>
+      )}
+
+      {currentStep === 3 && (
+        <div className="space-y-4">
+          <div className="text-center mb-6">
+            <h3 className="text-lg font-semibold text-card-foreground">Comment Conditions</h3>
+            <p className="text-sm text-muted-foreground">Define which comments should trigger your DM</p>
+          </div>
+          <CommentConditions
+            conditions={commentConditions}
+            onChange={setCommentConditions}
+          />
+        </div>
+      )}
+
+      {currentStep === 4 && (
+        <div className="space-y-4">
+          <div className="text-center mb-6">
+            <h3 className="text-lg font-semibold text-card-foreground">DM Template</h3>
+            <p className="text-sm text-muted-foreground">Choose or create the message to send</p>
+          </div>
+          <DMTemplateManager
+            selectedTemplate={selectedTemplate}
+            onTemplateSelect={handleTemplateSelect}
+            customTemplate={customTemplate}
+            onCustomTemplateChange={setCustomTemplate}
+          />
+        </div>
+      )}
+
+      {/* Navigation */}
+      <div className="flex gap-3 pt-6 border-t">
+        {currentStep > 1 && (
+          <Button 
+            type="button" 
+            variant="outline" 
+            onClick={() => setCurrentStep(currentStep - 1)}
+            disabled={loading}
+          >
+            Previous
+          </Button>
+        )}
+        
+        <div className="flex-1" />
+        
+        {currentStep < 4 ? (
+          <Button 
+            type="button" 
+            variant="hero"
+            onClick={() => setCurrentStep(currentStep + 1)}
+            disabled={!canProceedToStep(currentStep + 1)}
+          >
+            Next
+          </Button>
+        ) : (
+          <Button 
+            type="button" 
+            variant="hero"
+            onClick={handleSubmit}
+            disabled={loading}
+          >
+            {loading ? "Creating..." : "Create Campaign"}
+          </Button>
+        )}
+        
+        <Button type="button" variant="outline" onClick={onClose} disabled={loading}>
           Cancel
         </Button>
       </div>
-    </form>
+    </div>
   );
 };
 
