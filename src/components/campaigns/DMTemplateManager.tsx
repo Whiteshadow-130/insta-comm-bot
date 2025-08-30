@@ -88,6 +88,13 @@ const DMTemplateManager = ({
     { name: 'account_name', description: 'Your account name' }
   ];
 
+  const handleInsertVariable = (variableName: string) => {
+    const variableTag = `{{${variableName}}}`;
+    if (templateMode === 'custom') {
+      onCustomTemplateChange(customTemplate + variableTag);
+    }
+  };
+
   const previewTemplate = (content: string) => {
     return content
       .replace(/{{username}}/g, '@john_doe')
@@ -185,19 +192,29 @@ const DMTemplateManager = ({
             </div>
           )}
 
-          <div className="border-t pt-4">
-            <Label className="text-sm font-medium text-card-foreground mb-2 block">Available Variables</Label>
-            <div className="grid grid-cols-2 gap-2">
-              {getAvailableVariables().map((variable) => (
-                <div key={variable.name} className="flex items-center gap-2">
-                  <Badge variant="outline" className="font-mono text-xs">
-                    {`{{${variable.name}}}`}
-                  </Badge>
-                  <span className="text-xs text-muted-foreground">{variable.description}</span>
-                </div>
-              ))}
+            <div className="border-t pt-4">
+              <Label className="text-sm font-medium text-card-foreground mb-2 block">Available Variables</Label>
+              <div className="grid grid-cols-1 gap-2">
+                {getAvailableVariables().map((variable) => (
+                  <div key={variable.name} className="flex items-center justify-between p-2 rounded-md bg-muted/30">
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline" className="font-mono text-xs">
+                        {`{{${variable.name}}}`}
+                      </Badge>
+                      <span className="text-xs text-muted-foreground">{variable.description}</span>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 px-2 text-xs"
+                      onClick={() => handleInsertVariable(variable.name)}
+                    >
+                      Insert
+                    </Button>
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
         </div>
       </div>
     </Card>
@@ -252,7 +269,7 @@ const CreateTemplateForm = ({ onClose }: { onClose: () => void }) => {
           onChange={(e) => setFormData({...formData, content: e.target.value})}
         />
         <p className="text-xs text-muted-foreground mt-1">
-          Use variables like {{username}}, {{comment_text}}, etc. for personalization
+          Use variables like {`{{username}}`}, {`{{comment_text}}`}, etc. for personalization
         </p>
       </div>
 
