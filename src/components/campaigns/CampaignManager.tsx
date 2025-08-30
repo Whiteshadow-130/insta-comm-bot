@@ -74,6 +74,118 @@ const CampaignManager = () => {
     campaign.name.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
+  const toggleCampaignStatus = async (campaignId: string, currentStatus: string) => {
+    try {
+      const newStatus = currentStatus === 'active' ? 'paused' : 'active';
+      const { error } = await supabase
+        .from('campaigns')
+        .update({ status: newStatus })
+        .eq('id', campaignId);
+
+      if (error) throw error;
+
+      setCampaigns(campaigns.map(campaign => 
+        campaign.id === campaignId 
+          ? { ...campaign, status: newStatus }
+          : campaign
+      ));
+
+      toast({
+        title: "Success",
+        description: `Campaign ${newStatus === 'active' ? 'activated' : 'paused'}`,
+      });
+    } catch (error) {
+      console.error('Error updating campaign status:', error);
+      toast({
+        title: "Error",
+        description: "Failed to update campaign status",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const deleteCampaign = async (campaignId: string) => {
+    if (!confirm('Are you sure you want to delete this campaign?')) return;
+    
+    try {
+      const { error } = await supabase
+        .from('campaigns')
+        .delete()
+        .eq('id', campaignId);
+
+      if (error) throw error;
+
+      setCampaigns(campaigns.filter(campaign => campaign.id !== campaignId));
+      toast({
+        title: "Success",
+        description: "Campaign deleted successfully",
+      });
+    } catch (error) {
+      console.error('Error deleting campaign:', error);
+      toast({
+        title: "Error",
+        description: "Failed to delete campaign",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const cloneCampaign = async (campaign: Campaign) => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error('User not authenticated');
+
+      const { data: newCampaign, error: campaignError } = await supabase
+        .from('campaigns')
+        .insert({
+          name: `${campaign.name} (Copy)`,
+          platform: campaign.platform,
+          post_url: campaign.post_url,
+          post_id: campaign.post_id,
+          template: campaign.template,
+          user_id: user.id,
+          status: 'paused'
+        })
+        .select()
+        .single();
+
+      if (campaignError) throw campaignError;
+
+      // Clone automation rules
+      const { data: rules } = await supabase
+        .from('automation_rules')
+        .select('*')
+        .eq('campaign_id', campaign.id);
+
+      if (rules && rules.length > 0) {
+        const { error: rulesError } = await supabase
+          .from('automation_rules')
+          .insert(rules.map(rule => ({
+            campaign_id: newCampaign.id,
+            trigger_comment: rule.trigger_comment,
+            dm_template: rule.dm_template,
+            check_follow_status: rule.check_follow_status,
+            is_active: rule.is_active
+          })));
+
+        if (rulesError) throw rulesError;
+      }
+
+      fetchCampaigns();
+      toast({
+        title: "Success",
+        description: "Campaign cloned successfully",
+      });
+    } catch (error) {
+      console.error('Error cloning campaign:', error);
+      toast({
+        title: "Error",
+        description: "Failed to clone campaign",
+        variant: "destructive",
+      });
+    }
+  };
+
   return (
     <div className="space-y-6 animate-fade-in-up">
       {/* Header */}
@@ -186,7 +298,11 @@ const CampaignManager = () => {
 
                 {/* Actions */}
                 <div className="flex gap-2 flex-wrap">
-                  <Button variant="outline" size="sm">
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    onClick={() => toggleCampaignStatus(campaign.id, campaign.status)}
+                  >
                     {campaign.status === "active" ? (
                       <>
                         <Pause className="w-3 h-3 mr-1" />
@@ -199,15 +315,30 @@ const CampaignManager = () => {
                       </>
                     )}
                   </Button>
-                  <Button variant="outline" size="sm">
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    onClick={() => toast({
+                      title: "Coming Soon",
+                      description: "Edit campaign feature will be available soon",
+                    })}
+                  >
                     <Edit className="w-3 h-3 mr-1" />
                     Edit
                   </Button>
-                  <Button variant="outline" size="sm">
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    onClick={() => cloneCampaign(campaign)}
+                  >
                     <Copy className="w-3 h-3 mr-1" />
                     Clone
                   </Button>
-                  <Button variant="outline" size="sm">
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    onClick={() => deleteCampaign(campaign.id)}
+                  >
                     <Trash2 className="w-3 h-3 mr-1" />
                     Delete
                   </Button>
