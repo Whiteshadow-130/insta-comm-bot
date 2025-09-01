@@ -36,6 +36,7 @@ interface Campaign {
   template: string;
   created_at: string;
   updated_at: string;
+  connected_account_id?: string;
   messages_count?: number;
   events_count?: number;
   response_rate?: number;
@@ -44,6 +45,7 @@ interface Campaign {
 const CampaignManager = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const [editingCampaign, setEditingCampaign] = useState<Campaign | null>(null);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [loading, setLoading] = useState(true);
   const { toast } = useToast();
@@ -203,6 +205,16 @@ const CampaignManager = () => {
     }
   };
 
+  const handleEditCampaign = (campaign: Campaign) => {
+    setEditingCampaign(campaign);
+    setIsCreateDialogOpen(true);
+  };
+
+  const handleCloseDialog = () => {
+    setIsCreateDialogOpen(false);
+    setEditingCampaign(null);
+  };
+
   return (
     <div className="space-y-6 animate-fade-in-up">
       {/* Header */}
@@ -212,7 +224,7 @@ const CampaignManager = () => {
           <p className="text-muted-foreground">Create and manage your auto-DM campaigns</p>
         </div>
         
-        <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
+        <Dialog open={isCreateDialogOpen} onOpenChange={handleCloseDialog}>
           <DialogTrigger asChild>
             <Button variant="hero" size="lg">
               <Plus className="w-4 h-4 mr-2" />
@@ -221,9 +233,15 @@ const CampaignManager = () => {
           </DialogTrigger>
           <DialogContent className="max-w-2xl">
             <DialogHeader>
-              <DialogTitle>Create New Campaign</DialogTitle>
+              <DialogTitle>
+                {editingCampaign ? 'Edit Campaign' : 'Create New Campaign'}
+              </DialogTitle>
             </DialogHeader>
-            <CreateCampaignForm onClose={() => setIsCreateDialogOpen(false)} />
+            <CreateCampaignForm 
+              onClose={handleCloseDialog} 
+              editingCampaign={editingCampaign}
+              onSuccess={fetchCampaigns}
+            />
           </DialogContent>
         </Dialog>
       </div>
@@ -335,13 +353,7 @@ const CampaignManager = () => {
                   <Button 
                     variant="outline" 
                     size="sm"
-                    onClick={() => {
-                      // TODO: Implement proper edit functionality
-                      toast({
-                        title: "Edit Campaign",
-                        description: "Edit functionality coming soon",
-                      });
-                    }}
+                    onClick={() => handleEditCampaign(campaign)}
                   >
                     <Edit className="w-3 h-3 mr-1" />
                     Edit
@@ -386,9 +398,17 @@ const CampaignManager = () => {
   );
 };
 
-const CreateCampaignForm = ({ onClose }: { onClose: () => void }) => {
+const CreateCampaignForm = ({ 
+  onClose, 
+  editingCampaign,
+  onSuccess 
+}: { 
+  onClose: () => void;
+  editingCampaign?: Campaign | null;
+  onSuccess?: () => void;
+}) => {
   const [formData, setFormData] = useState({
-    name: "",
+    name: editingCampaign?.name || "",
     connected_account_id: "",
   });
   const [selectedPost, setSelectedPost] = useState<{
@@ -396,17 +416,53 @@ const CreateCampaignForm = ({ onClose }: { onClose: () => void }) => {
     post_url: string;
     platform: string;
     connected_account_id: string;
-  } | null>(null);
+  } | null>(editingCampaign ? {
+    post_id: editingCampaign.post_id,
+    post_url: editingCampaign.post_url,
+    platform: editingCampaign.platform,
+    connected_account_id: editingCampaign.connected_account_id || ""
+  } : null);
   const [commentConditions, setCommentConditions] = useState({
     type: 'any' as 'any' | 'keywords',
     keywords: [] as string[],
     checkFollowStatus: true
   });
   const [selectedTemplate, setSelectedTemplate] = useState("");
-  const [customTemplate, setCustomTemplate] = useState("");
+  const [customTemplate, setCustomTemplate] = useState(editingCampaign?.template || "");
   const [currentStep, setCurrentStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
+
+  // Load existing automation rules when editing
+  useEffect(() => {
+    if (editingCampaign) {
+      loadAutomationRules(editingCampaign.id);
+    }
+  }, [editingCampaign]);
+
+  const loadAutomationRules = async (campaignId: string) => {
+    try {
+      const { data, error } = await supabase
+        .from('automation_rules')
+        .select('*')
+        .eq('campaign_id', campaignId)
+        .single();
+
+      if (error && error.code !== 'PGRST116') throw error;
+
+      if (data) {
+        const keywords = data.trigger_comment ? data.trigger_comment.split(',') : [];
+        setCommentConditions({
+          type: keywords.length > 0 ? 'keywords' : 'any',
+          keywords,
+          checkFollowStatus: data.check_follow_status
+        });
+        setCustomTemplate(data.dm_template || editingCampaign?.template || "");
+      }
+    } catch (error) {
+      console.error('Error loading automation rules:', error);
+    }
+  };
 
   const handleTemplateSelect = (templateId: string, content: string) => {
     setSelectedTemplate(templateId);
@@ -457,50 +513,85 @@ const CreateCampaignForm = ({ onClose }: { onClose: () => void }) => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error('User not authenticated');
 
-      // Create campaign
-      const { data: campaign, error: campaignError } = await supabase
-        .from('campaigns')
-        .insert({
-          name: formData.name,
-          platform: selectedPost.platform,
-          post_url: selectedPost.post_url,
-          post_id: selectedPost.post_id,
-          template: template,
-          user_id: user.id,
-          connected_account_id: selectedPost.connected_account_id,
-          status: 'active'
-        })
-        .select()
-        .single();
+      if (editingCampaign) {
+        // Update existing campaign
+        const { error: campaignError } = await supabase
+          .from('campaigns')
+          .update({
+            name: formData.name,
+            platform: selectedPost.platform,
+            post_url: selectedPost.post_url,
+            post_id: selectedPost.post_id,
+            template: template,
+            connected_account_id: selectedPost.connected_account_id,
+            updated_at: new Date().toISOString()
+          })
+          .eq('id', editingCampaign.id);
 
-      if (campaignError) throw campaignError;
+        if (campaignError) throw campaignError;
 
-      // Create automation rule
-      const { error: ruleError } = await supabase
-        .from('automation_rules')
-        .insert({
-          campaign_id: campaign.id,
-          trigger_comment: commentConditions.type === 'any' ? '' : commentConditions.keywords.join(','),
-          dm_template: template,
-          check_follow_status: commentConditions.checkFollowStatus,
-          is_active: true
+        // Update automation rule
+        const { error: ruleError } = await supabase
+          .from('automation_rules')
+          .update({
+            trigger_comment: commentConditions.type === 'any' ? '' : commentConditions.keywords.join(','),
+            dm_template: template,
+            check_follow_status: commentConditions.checkFollowStatus,
+            updated_at: new Date().toISOString()
+          })
+          .eq('campaign_id', editingCampaign.id);
+
+        if (ruleError) throw ruleError;
+
+        toast({
+          title: "Success",
+          description: "Campaign updated successfully",
         });
+      } else {
+        // Create new campaign
+        const { data: campaign, error: campaignError } = await supabase
+          .from('campaigns')
+          .insert({
+            name: formData.name,
+            platform: selectedPost.platform,
+            post_url: selectedPost.post_url,
+            post_id: selectedPost.post_id,
+            template: template,
+            user_id: user.id,
+            connected_account_id: selectedPost.connected_account_id,
+            status: 'active'
+          })
+          .select()
+          .single();
 
-      if (ruleError) throw ruleError;
+        if (campaignError) throw campaignError;
 
-      toast({
-        title: "Success",
-        description: "Campaign created successfully",
-      });
+        // Create automation rule
+        const { error: ruleError } = await supabase
+          .from('automation_rules')
+          .insert({
+            campaign_id: campaign.id,
+            trigger_comment: commentConditions.type === 'any' ? '' : commentConditions.keywords.join(','),
+            dm_template: template,
+            check_follow_status: commentConditions.checkFollowStatus,
+            is_active: true
+          });
+
+        if (ruleError) throw ruleError;
+
+        toast({
+          title: "Success",
+          description: "Campaign created successfully",
+        });
+      }
       
       onClose();
-      // Refresh campaigns list
-      window.location.reload();
+      onSuccess?.();
     } catch (error) {
-      console.error('Error creating campaign:', error);
+      console.error('Error saving campaign:', error);
       toast({
         title: "Error",
-        description: "Failed to create campaign",
+        description: `Failed to ${editingCampaign ? 'update' : 'create'} campaign`,
         variant: "destructive",
       });
     } finally {
@@ -638,7 +729,10 @@ const CreateCampaignForm = ({ onClose }: { onClose: () => void }) => {
             onClick={handleSubmit}
             disabled={loading}
           >
-            {loading ? "Creating..." : "Create Campaign"}
+            {loading ? 
+              (editingCampaign ? "Updating..." : "Creating...") : 
+              (editingCampaign ? "Update Campaign" : "Create Campaign")
+            }
           </Button>
         )}
         
