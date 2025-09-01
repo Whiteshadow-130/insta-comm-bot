@@ -210,6 +210,11 @@ const CampaignManager = () => {
     setIsCreateDialogOpen(true);
   };
 
+  const handleCreateCampaign = () => {
+    setEditingCampaign(null);
+    setIsCreateDialogOpen(true);
+  };
+
   const handleCloseDialog = () => {
     setIsCreateDialogOpen(false);
     setEditingCampaign(null);
@@ -224,26 +229,14 @@ const CampaignManager = () => {
           <p className="text-muted-foreground">Create and manage your auto-DM campaigns</p>
         </div>
         
-        <Dialog open={isCreateDialogOpen} onOpenChange={handleCloseDialog}>
-          <DialogTrigger asChild>
-            <Button variant="hero" size="lg">
-              <Plus className="w-4 h-4 mr-2" />
-              Create Campaign
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="max-w-2xl">
-            <DialogHeader>
-              <DialogTitle>
-                {editingCampaign ? 'Edit Campaign' : 'Create New Campaign'}
-              </DialogTitle>
-            </DialogHeader>
-            <CreateCampaignForm 
-              onClose={handleCloseDialog} 
-              editingCampaign={editingCampaign}
-              onSuccess={fetchCampaigns}
-            />
-          </DialogContent>
-        </Dialog>
+        <Button 
+          variant="hero" 
+          size="lg" 
+          onClick={handleCreateCampaign}
+        >
+          <Plus className="w-4 h-4 mr-2" />
+          Create Campaign
+        </Button>
       </div>
 
       {/* Search and Filters */}
@@ -388,12 +381,28 @@ const CampaignManager = () => {
           <p className="text-muted-foreground mb-4">
             {searchTerm ? "Try adjusting your search terms" : "Create your first campaign to get started"}
           </p>
-          <Button variant="hero" onClick={() => setIsCreateDialogOpen(true)}>
+          <Button variant="hero" onClick={handleCreateCampaign}>
             <Plus className="w-4 h-4 mr-2" />
             Create Campaign
           </Button>
         </Card>
       )}
+
+      {/* Dialog for Creating/Editing Campaign */}
+      <Dialog open={isCreateDialogOpen} onOpenChange={handleCloseDialog}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>
+              {editingCampaign ? 'Edit Campaign' : 'Create New Campaign'}
+            </DialogTitle>
+          </DialogHeader>
+          <CreateCampaignForm 
+            onClose={handleCloseDialog} 
+            editingCampaign={editingCampaign}
+            onSuccess={fetchCampaigns}
+          />
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
@@ -433,10 +442,36 @@ const CreateCampaignForm = ({
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
 
-  // Load existing automation rules when editing
+  // Reset form when dialog opens/closes or editing campaign changes
   useEffect(() => {
     if (editingCampaign) {
+      setFormData({
+        name: editingCampaign.name,
+        connected_account_id: editingCampaign.connected_account_id || "",
+      });
+      setSelectedPost({
+        post_id: editingCampaign.post_id,
+        post_url: editingCampaign.post_url,
+        platform: editingCampaign.platform,
+        connected_account_id: editingCampaign.connected_account_id || ""
+      });
+      setCustomTemplate(editingCampaign.template);
       loadAutomationRules(editingCampaign.id);
+    } else {
+      // Reset form for new campaign
+      setFormData({
+        name: "",
+        connected_account_id: "",
+      });
+      setSelectedPost(null);
+      setCommentConditions({
+        type: 'any',
+        keywords: [],
+        checkFollowStatus: true
+      });
+      setSelectedTemplate("");
+      setCustomTemplate("");
+      setCurrentStep(1);
     }
   }, [editingCampaign]);
 
