@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -32,10 +32,27 @@ const Sidebar = ({ activeTab, onTabChange }: SidebarProps) => {
     { id: "settings", label: "Settings", icon: Settings },
   ];
 
-  const connectedAccounts = [
-    { type: "instagram", name: "@business_account", status: "active" },
-    { type: "facebook", name: "My Business Page", status: "active" },
-  ];
+  const [connectedAccounts, setConnectedAccounts] = useState([]);
+
+  useEffect(() => {
+    fetchConnectedAccounts();
+  }, []);
+
+  const fetchConnectedAccounts = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('connected_accounts')
+        .select('platform, account_name, is_active')
+        .eq('is_active', true)
+        .limit(5);
+
+      if (error) throw error;
+
+      setConnectedAccounts(data || []);
+    } catch (error) {
+      console.error('Error fetching connected accounts:', error);
+    }
+  };
 
   return (
     <div className={`${isCollapsed ? 'w-16' : 'w-64'} transition-all duration-300 h-screen bg-card border-r border-border flex flex-col`}>
@@ -89,14 +106,14 @@ const Sidebar = ({ activeTab, onTabChange }: SidebarProps) => {
               {connectedAccounts.map((account, index) => (
                 <Card key={index} className="p-3 bg-gradient-card">
                   <div className="flex items-center gap-2">
-                    {account.type === "instagram" ? (
+                    {account.platform === "instagram" ? (
                       <Instagram className="w-4 h-4 text-primary" />
                     ) : (
                       <Facebook className="w-4 h-4 text-primary" />
                     )}
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-medium text-card-foreground truncate">
-                        {account.name}
+                        {account.account_name}
                       </p>
                       <div className="flex items-center gap-1">
                         <div className="w-2 h-2 bg-success rounded-full"></div>
@@ -106,6 +123,12 @@ const Sidebar = ({ activeTab, onTabChange }: SidebarProps) => {
                   </div>
                 </Card>
               ))}
+              
+              {connectedAccounts.length === 0 && (
+                <div className="p-3 text-center">
+                  <p className="text-xs text-muted-foreground">No accounts connected</p>
+                </div>
+              )}
               
               <Button variant="outline" size="sm" className="w-full">
                 <Plus className="w-3 h-3 mr-1" />

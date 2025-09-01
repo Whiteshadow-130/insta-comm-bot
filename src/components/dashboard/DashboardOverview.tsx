@@ -1,6 +1,7 @@
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { useRealTimeStats, useRealTimeCampaigns, useRealTimeActivity } from "@/hooks/useRealTimeData";
 import { 
   MessageSquare, 
   TrendingUp, 
@@ -15,10 +16,14 @@ import {
 } from "lucide-react";
 
 const DashboardOverview = () => {
+  const { stats: realStats, loading: statsLoading } = useRealTimeStats();
+  const { campaigns, loading: campaignsLoading } = useRealTimeCampaigns();
+  const { activities: recentActivity, loading: activitiesLoading } = useRealTimeActivity();
+
   const stats = [
     {
       title: "Messages Sent",
-      value: "2,847",
+      value: realStats.messagesSent.toString(),
       change: "+12.5%",
       trend: "up",
       icon: MessageSquare,
@@ -26,7 +31,7 @@ const DashboardOverview = () => {
     },
     {
       title: "Active Campaigns",
-      value: "8",
+      value: realStats.activeCampaigns.toString(),
       change: "+2",
       trend: "up",
       icon: Activity,
@@ -34,7 +39,7 @@ const DashboardOverview = () => {
     },
     {
       title: "Response Rate",
-      value: "23.4%",
+      value: `${realStats.responseRate}%`,
       change: "+3.2%",
       trend: "up",
       icon: TrendingUp,
@@ -42,72 +47,11 @@ const DashboardOverview = () => {
     },
     {
       title: "New Leads",
-      value: "156",
+      value: realStats.newLeads.toString(),
       change: "+18.7%",
       trend: "up",
       icon: Users,
       color: "text-warning"
-    }
-  ];
-
-  const campaigns = [
-    {
-      id: 1,
-      name: "Summer Sale Promotion",
-      platform: "instagram",
-      status: "active",
-      messages: 456,
-      responseRate: "28.3%",
-      postId: "12345678901234567"
-    },
-    {
-      id: 2,
-      name: "Product Launch Announcement",
-      platform: "facebook",
-      status: "active",
-      messages: 234,
-      responseRate: "31.2%",
-      postId: "98765432109876543"
-    },
-    {
-      id: 3,
-      name: "Weekly Contest",
-      platform: "instagram",
-      status: "paused",
-      messages: 123,
-      responseRate: "19.5%",
-      postId: "11223344556677889"
-    }
-  ];
-
-  const recentActivity = [
-    {
-      id: 1,
-      type: "message_sent",
-      content: "DM sent to @johndoe for Summer Sale campaign",
-      time: "2 minutes ago",
-      status: "success"
-    },
-    {
-      id: 2,
-      type: "campaign_created",
-      content: "New campaign 'Flash Sale' created",
-      time: "15 minutes ago",
-      status: "info"
-    },
-    {
-      id: 3,
-      type: "response_received",
-      content: "User @jane_smith responded to Product Launch DM",
-      time: "23 minutes ago",
-      status: "success"
-    },
-    {
-      id: 4,
-      type: "error",
-      content: "Failed to send DM - Rate limit reached",
-      time: "1 hour ago",
-      status: "error"
     }
   ];
 
@@ -155,38 +99,49 @@ const DashboardOverview = () => {
             </Button>
           </div>
           <div className="space-y-4">
-            {campaigns.map((campaign) => (
-              <div key={campaign.id} className="flex items-center justify-between p-4 rounded-lg border border-border hover:bg-accent/50 transition-colors">
-                <div className="flex items-center gap-3">
-                  {campaign.platform === "instagram" ? (
-                    <Instagram className="w-5 h-5 text-primary" />
-                  ) : (
-                    <Facebook className="w-5 h-5 text-primary" />
-                  )}
-                  <div>
-                    <h3 className="font-medium text-card-foreground">{campaign.name}</h3>
-                    <p className="text-sm text-muted-foreground">
-                      {campaign.messages} messages • {campaign.responseRate} response rate
-                    </p>
+            {campaignsLoading ? (
+              <div className="text-center py-8">
+                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary mx-auto"></div>
+                <p className="mt-2 text-sm text-muted-foreground">Loading campaigns...</p>
+              </div>
+            ) : campaigns.length === 0 ? (
+              <div className="text-center py-8">
+                <p className="text-muted-foreground">No active campaigns found</p>
+              </div>
+            ) : (
+              campaigns.map((campaign) => (
+                <div key={campaign.id} className="flex items-center justify-between p-4 rounded-lg border border-border hover:bg-accent/50 transition-colors">
+                  <div className="flex items-center gap-3">
+                    {campaign.connected_accounts?.platform === "instagram" ? (
+                      <Instagram className="w-5 h-5 text-primary" />
+                    ) : (
+                      <Facebook className="w-5 h-5 text-primary" />
+                    )}
+                    <div>
+                      <h3 className="font-medium text-card-foreground">{campaign.name}</h3>
+                      <p className="text-sm text-muted-foreground">
+                        {campaign.messages} messages • {campaign.responseRate}% response rate
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge variant={campaign.status === "active" ? "default" : "secondary"}>
+                      {campaign.status}
+                    </Badge>
+                    <Button variant="ghost" size="icon">
+                      {campaign.status === "active" ? (
+                        <Pause className="w-4 h-4" />
+                      ) : (
+                        <Play className="w-4 h-4" />
+                      )}
+                    </Button>
+                    <Button variant="ghost" size="icon">
+                      <MoreHorizontal className="w-4 h-4" />
+                    </Button>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <Badge variant={campaign.status === "active" ? "default" : "secondary"}>
-                    {campaign.status}
-                  </Badge>
-                  <Button variant="ghost" size="icon">
-                    {campaign.status === "active" ? (
-                      <Pause className="w-4 h-4" />
-                    ) : (
-                      <Play className="w-4 h-4" />
-                    )}
-                  </Button>
-                  <Button variant="ghost" size="icon">
-                    <MoreHorizontal className="w-4 h-4" />
-                  </Button>
-                </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </Card>
 
@@ -199,19 +154,30 @@ const DashboardOverview = () => {
             </Button>
           </div>
           <div className="space-y-4">
-            {recentActivity.map((activity) => (
-              <div key={activity.id} className="flex items-start gap-3">
-                <div className={`w-2 h-2 rounded-full mt-2 ${
-                  activity.status === "success" ? "bg-success" :
-                  activity.status === "error" ? "bg-destructive" :
-                  "bg-primary"
-                }`}></div>
-                <div className="flex-1">
-                  <p className="text-sm text-card-foreground">{activity.content}</p>
-                  <p className="text-xs text-muted-foreground">{activity.time}</p>
-                </div>
+            {activitiesLoading ? (
+              <div className="text-center py-8">
+                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary mx-auto"></div>
+                <p className="mt-2 text-sm text-muted-foreground">Loading activity...</p>
               </div>
-            ))}
+            ) : recentActivity.length === 0 ? (
+              <div className="text-center py-8">
+                <p className="text-muted-foreground">No recent activity</p>
+              </div>
+            ) : (
+              recentActivity.map((activity) => (
+                <div key={activity.id} className="flex items-start gap-3">
+                  <div className={`w-2 h-2 rounded-full mt-2 ${
+                    activity.status === "success" ? "bg-success" :
+                    activity.status === "error" ? "bg-destructive" :
+                    "bg-primary"
+                  }`}></div>
+                  <div className="flex-1">
+                    <p className="text-sm text-card-foreground">{activity.content}</p>
+                    <p className="text-xs text-muted-foreground">{activity.time}</p>
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         </Card>
       </div>

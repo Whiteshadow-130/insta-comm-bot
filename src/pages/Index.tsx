@@ -5,6 +5,7 @@ import DashboardOverview from "@/components/dashboard/DashboardOverview";
 import CampaignManager from "@/components/campaigns/CampaignManager";
 import AnalyticsView from "@/components/analytics/AnalyticsView";
 import AccountsPage from "@/components/accounts/AccountsPage";
+import SettingsPage from "@/components/settings/SettingsPage";
 import { supabase } from "@/integrations/supabase/client";
 import { User } from "@supabase/supabase-js";
 
@@ -63,7 +64,7 @@ const Index = () => {
       case "accounts":
         return <AccountsPage />;
       case "settings":
-        return <div className="p-6 text-center text-muted-foreground">Settings panel coming soon...</div>;
+        return <SettingsPage />;
       default:
         return <DashboardOverview />;
     }
