@@ -71,7 +71,7 @@ const DashboardOverview = () => {
       {/* Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {stats.map((stat, index) => (
-          <Card key={index} className="p-6 bg-gradient-card hover:shadow-elegant transition-all duration-300">
+          <Card key={index} className="p-6 hover:shadow-elegant transition-all duration-300">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-muted-foreground">{stat.title}</p>

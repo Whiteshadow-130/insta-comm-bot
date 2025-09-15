@@ -108,7 +108,7 @@ const Sidebar = () => {
             </h3>
             <div className="space-y-2">
               {connectedAccounts.map((account, index) => (
-                <Card key={index} className="p-3 bg-gradient-card">
+                <Card key={index} className="p-3">
                   <div className="flex items-center gap-2">
                     {account.platform === "instagram" ? (
                       <Instagram className="w-4 h-4 text-primary" />

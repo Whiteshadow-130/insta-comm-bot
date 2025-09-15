@@ -92,7 +92,7 @@ const AnalyticsView = () => {
       {/* Key Metrics */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {metrics.map((metric, index) => (
-          <Card key={index} className="p-6 bg-gradient-card hover:shadow-elegant transition-all duration-300">
+          <Card key={index} className="p-6 hover:shadow-elegant transition-all duration-300">
             <div className="flex items-center justify-between mb-2">
               <h3 className="text-sm font-medium text-muted-foreground">{metric.title}</h3>
               {metric.trend === "up" ? (
