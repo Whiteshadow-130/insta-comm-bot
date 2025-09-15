@@ -1,22 +1,16 @@
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Sidebar from "@/components/layout/Sidebar";
-import DashboardOverview from "@/components/dashboard/DashboardOverview";
-import CampaignManager from "@/components/campaigns/CampaignManager";
-import AnalyticsView from "@/components/analytics/AnalyticsView";
-import AccountsPage from "@/components/accounts/AccountsPage";
 import SettingsPage from "@/components/settings/SettingsPage";
 import { supabase } from "@/integrations/supabase/client";
 import { User } from "@supabase/supabase-js";
 
-const Index = () => {
-  const [activeTab, setActiveTab] = useState("dashboard");
+const Settings = () => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
 
   useEffect(() => {
-    // Check current session
     const checkAuth = async () => {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session?.user) {
@@ -29,7 +23,6 @@ const Index = () => {
 
     checkAuth();
 
-    // Listen for auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (!session?.user) {
         navigate("/auth");
@@ -53,33 +46,16 @@ const Index = () => {
     );
   }
 
-  const renderContent = () => {
-    switch (activeTab) {
-      case "dashboard":
-        return <DashboardOverview />;
-      case "campaigns":
-        return <CampaignManager />;
-      case "analytics":
-        return <AnalyticsView />;
-      case "accounts":
-        return <AccountsPage />;
-      case "settings":
-        return <SettingsPage />;
-      default:
-        return <DashboardOverview />;
-    }
-  };
-
   return (
     <div className="min-h-screen bg-background flex">
-      <Sidebar activeTab={activeTab} onTabChange={setActiveTab} />
+      <Sidebar />
       <main className="flex-1 overflow-auto">
         <div className="p-6">
-          {renderContent()}
+          <SettingsPage />
         </div>
       </main>
     </div>
   );
 };
 
-export default Index;
+export default Settings;

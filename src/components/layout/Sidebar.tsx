@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -16,21 +17,24 @@ import {
   LogOut
 } from "lucide-react";
 
-interface SidebarProps {
-  activeTab: string;
-  onTabChange: (tab: string) => void;
-}
-
-const Sidebar = ({ activeTab, onTabChange }: SidebarProps) => {
+const Sidebar = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
   const [isCollapsed, setIsCollapsed] = useState(false);
 
   const menuItems = [
-    { id: "dashboard", label: "Dashboard", icon: Home },
-    { id: "campaigns", label: "Campaigns", icon: MessageSquare, badge: "3" },
-    { id: "analytics", label: "Analytics", icon: BarChart3 },
-    { id: "accounts", label: "Accounts", icon: Users },
-    { id: "settings", label: "Settings", icon: Settings },
+    { id: "dashboard", label: "Dashboard", icon: Home, path: "/dashboard" },
+    { id: "campaigns", label: "Campaigns", icon: MessageSquare, badge: "3", path: "/campaigns" },
+    { id: "analytics", label: "Analytics", icon: BarChart3, path: "/analytics" },
+    { id: "accounts", label: "Accounts", icon: Users, path: "/accounts" },
+    { id: "settings", label: "Settings", icon: Settings, path: "/settings" },
   ];
+
+  const getActiveTab = () => {
+    const currentPath = location.pathname;
+    if (currentPath === "/" || currentPath === "/dashboard") return "dashboard";
+    return currentPath.slice(1); // Remove leading slash
+  };
 
   const [connectedAccounts, setConnectedAccounts] = useState([]);
 
@@ -77,9 +81,9 @@ const Sidebar = ({ activeTab, onTabChange }: SidebarProps) => {
           {menuItems.map((item) => (
             <Button
               key={item.id}
-              variant={activeTab === item.id ? "secondary" : "ghost"}
+              variant={getActiveTab() === item.id ? "secondary" : "ghost"}
               className={`w-full justify-start ${isCollapsed ? 'px-2' : 'px-3'}`}
-              onClick={() => onTabChange(item.id)}
+              onClick={() => navigate(item.path)}
             >
               <item.icon className="w-4 h-4" />
               {!isCollapsed && (
