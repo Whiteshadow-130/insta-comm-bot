@@ -305,7 +305,7 @@ const CampaignManager = () => {
                     <div className="flex items-center justify-center gap-1 text-primary mb-1">
                       <MessageSquare className="w-4 h-4" />
                     </div>
-                    <p className="text-xl font-bold text-card-foreground">{campaign.messages_count || 0}</p>
+                    <p className="text-xl font-bold text-card-foreground">{campaign.events_count || 0}</p>
                     <p className="text-xs text-muted-foreground">Messages</p>
                   </div>
                   <div className="text-center">
@@ -319,7 +319,7 @@ const CampaignManager = () => {
                     <div className="flex items-center justify-center gap-1 text-success mb-1">
                       <Users className="w-4 h-4" />
                     </div>
-                    <p className="text-xl font-bold text-card-foreground">{Math.floor((campaign.messages_count || 0) * 0.15)}</p>
+                    <p className="text-xl font-bold text-card-foreground">{Math.floor((campaign.events_count || 0) * 0.15)}</p>
                     <p className="text-xs text-muted-foreground">Leads</p>
                   </div>
                 </div>
