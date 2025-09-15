@@ -48,16 +48,16 @@ const DMTemplateManager = ({
       const defaultTemplates: DMTemplate[] = [
         {
           id: '1',
-          name: 'Welcome Message',
-          content: 'Hey {{username}}! 👋 Thanks for commenting on my post! I noticed you might be interested in {{topic}}. Would you like to learn more?',
-          variables: ['username', 'topic'],
+          name: 'Product Inquiry',
+          content: '{{username}} Here is your link🔗',
+          variables: ['username'],
           created_at: new Date().toISOString()
         },
         {
           id: '2',
-          name: 'Product Inquiry',
-          content: 'Hi {{username}}! I saw your comment about {{comment_text}}. I have something that might interest you! Would you like to check it out?',
-          variables: ['username', 'comment_text'],
+          name: 'Welcome Message',
+          content: 'Hey {{username}}! 👋 Thanks for commenting on my post! I noticed you might be interested in {{topic}}. Would you like to learn more?',
+          variables: ['username', 'topic'],
           created_at: new Date().toISOString()
         },
         {
