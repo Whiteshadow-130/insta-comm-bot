@@ -56,27 +56,56 @@ const CampaignManager = () => {
 
   const fetchCampaigns = async () => {
     try {
-      const { data, error } = await supabase
+      // First, get all campaigns
+      const { data: campaignsData, error: campaignsError } = await supabase
         .from('campaigns')
-        .select(`
-          *,
-          messages:messages(count),
-          events:events(count)
-        `)
+        .select('*')
         .order('created_at', { ascending: false });
 
-      if (error) throw error;
-      
-      // Transform data to include counts and calculate response rate
-      const transformedData = data?.map(campaign => ({
-        ...campaign,
-        messages_count: campaign.messages?.length || 0,
-        events_count: campaign.events?.length || 0,
-        response_rate: campaign.events?.length && campaign.messages?.length ? 
-          Math.round((campaign.messages.length / campaign.events.length) * 100) : 0
-      })) || [];
-      
-      setCampaigns(transformedData);
+      if (campaignsError) throw campaignsError;
+
+      if (!campaignsData) {
+        setCampaigns([]);
+        return;
+      }
+
+      // Then get counts for each campaign
+      const campaignsWithCounts = await Promise.all(
+        campaignsData.map(async (campaign) => {
+          // Get messages count
+          const { count: messagesCount, error: messagesError } = await supabase
+            .from('messages')
+            .select('*', { count: 'exact', head: true })
+            .eq('campaign_id', campaign.id);
+
+          if (messagesError) {
+            console.error(`Error fetching messages count for campaign ${campaign.id}:`, messagesError);
+          }
+
+          // Get events count  
+          const { count: eventsCount, error: eventsError } = await supabase
+            .from('events')
+            .select('*', { count: 'exact', head: true })
+            .eq('campaign_id', campaign.id);
+
+          if (eventsError) {
+            console.error(`Error fetching events count for campaign ${campaign.id}:`, eventsError);
+          }
+
+          const messages_count = messagesCount || 0;
+          const events_count = eventsCount || 0;
+          const response_rate = events_count > 0 ? Math.round((messages_count / events_count) * 100) : 0;
+
+          return {
+            ...campaign,
+            messages_count,
+            events_count,
+            response_rate
+          };
+        })
+      );
+
+      setCampaigns(campaignsWithCounts);
     } catch (error) {
       console.error('Error fetching campaigns:', error);
       toast({
@@ -305,7 +334,7 @@ const CampaignManager = () => {
                     <div className="flex items-center justify-center gap-1 text-primary mb-1">
                       <MessageSquare className="w-4 h-4" />
                     </div>
-                    <p className="text-xl font-bold text-card-foreground">{campaign.events_count || 0}</p>
+                    <p className="text-xl font-bold text-card-foreground">{campaign.messages_count || 0}</p>
                     <p className="text-xs text-muted-foreground">Messages</p>
                   </div>
                   <div className="text-center">
@@ -319,7 +348,7 @@ const CampaignManager = () => {
                     <div className="flex items-center justify-center gap-1 text-success mb-1">
                       <Users className="w-4 h-4" />
                     </div>
-                    <p className="text-xl font-bold text-card-foreground">{Math.floor((campaign.events_count || 0) * 0.15)}</p>
+                    <p className="text-xl font-bold text-card-foreground">{Math.floor((campaign.messages_count || 0) * 0.15)}</p>
                     <p className="text-xs text-muted-foreground">Leads</p>
                   </div>
                 </div>
