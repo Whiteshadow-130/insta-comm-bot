@@ -135,174 +135,256 @@ print(result)`;
                 <h4 className="font-semibold mb-3">How to Get Your JWT Token</h4>
                 <div className="space-y-4">
                   <div>
-                    <h5 className="font-medium mb-2">Step 1: Sign Up or Login</h5>
-                    <div className="bg-muted p-4 rounded-lg">
-                      <pre className="text-sm overflow-x-auto">{`// Sign up a new user
-const { data, error } = await supabase.auth.signUp({
-  email: 'user@example.com',
-  password: 'yourpassword'
-});
-
-// Or login existing user
-const { data, error } = await supabase.auth.signInWithPassword({
-  email: 'user@example.com',
-  password: 'yourpassword'
-});`}</pre>
-                    </div>
-                  </div>
-
-                  <div>
-                    <h5 className="font-medium mb-2">Step 2: Get the JWT Token from Session</h5>
-                    <div className="bg-muted p-4 rounded-lg">
-                      <pre className="text-sm overflow-x-auto">{`// Get current session and extract JWT token
-const { data: { session } } = await supabase.auth.getSession();
-const jwtToken = session?.access_token;
-
-console.log('Your JWT Token:', jwtToken);
-
-// Alternative: Listen for auth state changes
-supabase.auth.onAuthStateChange((event, session) => {
-  if (session) {
-    const jwtToken = session.access_token;
-    console.log('JWT Token:', jwtToken);
-  }
-});`}</pre>
-                    </div>
-                  </div>
-
-                  <div>
-                    <h5 className="font-medium mb-2">Step 3: Use Token in API Calls</h5>
-                    <div className="bg-muted p-4 rounded-lg">
-                      <pre className="text-sm overflow-x-auto">{`// Example: Using the token to create a campaign
-const createCampaign = async (campaignData) => {
-  const { data: { session } } = await supabase.auth.getSession();
-  
-  if (!session) {
-    throw new Error('User not authenticated');
-  }
-
-  const response = await fetch('${apiUrl}', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': \`Bearer \${session.access_token}\`
-    },
-    body: JSON.stringify(campaignData)
-  });
-
-  return response.json();
-};`}</pre>
-                    </div>
-                  </div>
-
-                  <div>
-                    <h5 className="font-medium mb-2">Step 4: Token Refresh (Automatic)</h5>
-                    <div className="bg-yellow-50 dark:bg-yellow-900/20 p-4 rounded-lg border border-yellow-200 dark:border-yellow-800">
-                      <p className="text-sm text-yellow-800 dark:text-yellow-200">
-                        <strong>Important:</strong> JWT tokens expire after 1 hour. The Supabase client automatically refreshes them, 
-                        but always get a fresh token before making API calls by calling <code>supabase.auth.getSession()</code>.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div>
-                    <h5 className="font-medium mb-2">Complete Example with Error Handling</h5>
+                    <h5 className="font-medium mb-2">Step 1: Sign Up a New User</h5>
                     <div className="bg-muted p-4 rounded-lg relative">
                       <Button
                         variant="ghost"
                         size="sm"
                         className="absolute top-2 right-2"
-                        onClick={() => copyToClipboard(`// Complete authentication flow
-import { supabase } from '@/integrations/supabase/client';
-
-const authenticateAndCreateCampaign = async (email, password, campaignData) => {
-  try {
-    // Step 1: Login
-    const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
-      email,
-      password
-    });
-
-    if (authError) {
-      throw new Error(\`Authentication failed: \${authError.message}\`);
-    }
-
-    // Step 2: Get fresh session
-    const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-    
-    if (sessionError || !session) {
-      throw new Error('Failed to get session');
-    }
-
-    // Step 3: Make API call with JWT token
-    const response = await fetch('${apiUrl}', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': \`Bearer \${session.access_token}\`
-      },
-      body: JSON.stringify(campaignData)
-    });
-
-    if (!response.ok) {
-      throw new Error(\`API call failed: \${response.status}\`);
-    }
-
-    const result = await response.json();
-    return result;
-
-  } catch (error) {
-    console.error('Error:', error.message);
-    throw error;
-  }
-};`)}
+                        onClick={() => copyToClipboard(`curl -X POST \\
+  https://jtqnuibzmeqwyzckcpuf.supabase.co/auth/v1/signup \\
+  -H "Content-Type: application/json" \\
+  -H "apikey: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp0cW51aWJ6bWVxd3l6Y2tjcHVmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTYxMDEzMDgsImV4cCI6MjA3MTY3NzMwOH0.dtjlHGGVQRXRCnoK0Yjf8kBvcYDe4huetdMEMf7VfvQ" \\
+  -d '{
+    "email": "user@example.com",
+    "password": "yourpassword"
+  }'`)}
                       >
                         <Copy className="w-4 h-4" />
                       </Button>
-                      <pre className="text-sm overflow-x-auto">{`// Complete authentication flow
-import { supabase } from '@/integrations/supabase/client';
+                      <pre className="text-sm overflow-x-auto">{`curl -X POST \\
+  https://jtqnuibzmeqwyzckcpuf.supabase.co/auth/v1/signup \\
+  -H "Content-Type: application/json" \\
+  -H "apikey: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp0cW51aWJ6bWVxd3l6Y2tjcHVmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTYxMDEzMDgsImV4cCI6MjA3MTY3NzMwOH0.dtjlHGGVQRXRCnoK0Yjf8kBvcYDe4huetdMEMf7VfvQ" \\
+  -d '{
+    "email": "user@example.com",
+    "password": "yourpassword"
+  }'`}</pre>
+                    </div>
+                  </div>
 
-const authenticateAndCreateCampaign = async (email, password, campaignData) => {
-  try {
-    // Step 1: Login
-    const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
-      email,
-      password
-    });
+                  <div>
+                    <h5 className="font-medium mb-2">Step 2: Login to Get JWT Token</h5>
+                    <div className="bg-muted p-4 rounded-lg relative">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="absolute top-2 right-2"
+                        onClick={() => copyToClipboard(`curl -X POST \\
+  https://jtqnuibzmeqwyzckcpuf.supabase.co/auth/v1/token?grant_type=password \\
+  -H "Content-Type: application/json" \\
+  -H "apikey: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp0cW51aWJ6bWVxd3l6Y2tjcHVmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTYxMDEzMDgsImV4cCI6MjA3MTY3NzMwOH0.dtjlHGGVQRXRCnoK0Yjf8kBvcYDe4huetdMEMf7VfvQ" \\
+  -d '{
+    "email": "user@example.com",
+    "password": "yourpassword"
+  }'`)}
+                      >
+                        <Copy className="w-4 h-4" />
+                      </Button>
+                      <pre className="text-sm overflow-x-auto">{`curl -X POST \\
+  https://jtqnuibzmeqwyzckcpuf.supabase.co/auth/v1/token?grant_type=password \\
+  -H "Content-Type: application/json" \\
+  -H "apikey: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp0cW51aWJ6bWVxd3l6Y2tjcHVmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTYxMDEzMDgsImV4cCI6MjA3MTY3NzMwOH0.dtjlHGGVQRXRCnoK0Yjf8kBvcYDe4huetdMEMf7VfvQ" \\
+  -d '{
+    "email": "user@example.com",
+    "password": "yourpassword"
+  }'`}</pre>
+                    </div>
+                    <p className="text-sm text-muted-foreground mt-2">
+                      Response will contain <code>access_token</code> - this is your JWT token.
+                    </p>
+                  </div>
 
-    if (authError) {
-      throw new Error(\`Authentication failed: \${authError.message}\`);
-    }
+                  <div>
+                    <h5 className="font-medium mb-2">Step 3: Extract JWT Token from Response</h5>
+                    <div className="bg-muted p-4 rounded-lg">
+                      <pre className="text-sm overflow-x-auto">{`# Login response example:
+{
+  "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "token_type": "bearer",
+  "expires_in": 3600,
+  "refresh_token": "...",
+  "user": { ... }
+}
 
-    // Step 2: Get fresh session
-    const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-    
-    if (sessionError || !session) {
-      throw new Error('Failed to get session');
-    }
+# Copy the "access_token" value to use in API calls`}</pre>
+                    </div>
+                  </div>
 
-    // Step 3: Make API call with JWT token
-    const response = await fetch('${apiUrl}', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': \`Bearer \${session.access_token}\`
-      },
-      body: JSON.stringify(campaignData)
-    });
+                  <div>
+                    <h5 className="font-medium mb-2">Step 4: Use JWT Token in Campaign API</h5>
+                    <div className="bg-muted p-4 rounded-lg relative">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="absolute top-2 right-2"
+                        onClick={() => copyToClipboard(`curl -X POST \\
+  ${apiUrl} \\
+  -H "Content-Type: application/json" \\
+  -H "Authorization: Bearer YOUR_JWT_TOKEN_HERE" \\
+  -d '{
+    "name": "My Campaign",
+    "platform": "instagram",
+    "post_url": "https://instagram.com/p/example",
+    "post_id": "123456789",
+    "template": "Hi {{name}}, thanks for your comment!",
+    "connected_account_id": "uuid-of-connected-account"
+  }'`)}
+                      >
+                        <Copy className="w-4 h-4" />
+                      </Button>
+                      <pre className="text-sm overflow-x-auto">{`curl -X POST \\
+  ${apiUrl} \\
+  -H "Content-Type: application/json" \\
+  -H "Authorization: Bearer YOUR_JWT_TOKEN_HERE" \\
+  -d '{
+    "name": "My Campaign",
+    "platform": "instagram",
+    "post_url": "https://instagram.com/p/example",
+    "post_id": "123456789",
+    "template": "Hi {{name}}, thanks for your comment!",
+    "connected_account_id": "uuid-of-connected-account"
+  }'`}</pre>
+                    </div>
+                  </div>
 
-    if (!response.ok) {
-      throw new Error(\`API call failed: \${response.status}\`);
-    }
+                  <div>
+                    <h5 className="font-medium mb-2">Step 5: Refresh Token (When Expired)</h5>
+                    <div className="bg-muted p-4 rounded-lg relative">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="absolute top-2 right-2"
+                        onClick={() => copyToClipboard(`curl -X POST \\
+  https://jtqnuibzmeqwyzckcpuf.supabase.co/auth/v1/token?grant_type=refresh_token \\
+  -H "Content-Type: application/json" \\
+  -H "apikey: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp0cW51aWJ6bWVxd3l6Y2tjcHVmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTYxMDEzMDgsImV4cCI6MjA3MTY3NzMwOH0.dtjlHGGVQRXRCnoK0Yjf8kBvcYDe4huetdMEMf7VfvQ" \\
+  -d '{
+    "refresh_token": "YOUR_REFRESH_TOKEN_HERE"
+  }'`)}
+                      >
+                        <Copy className="w-4 h-4" />
+                      </Button>
+                      <pre className="text-sm overflow-x-auto">{`curl -X POST \\
+  https://jtqnuibzmeqwyzckcpuf.supabase.co/auth/v1/token?grant_type=refresh_token \\
+  -H "Content-Type: application/json" \\
+  -H "apikey: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp0cW51aWJ6bWVxd3l6Y2tjcHVmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTYxMDEzMDgsImV4cCI6MjA3MTY3NzMwOH0.dtjlHGGVQRXRCnoK0Yjf8kBvcYDe4huetdMEMf7VfvQ" \\
+  -d '{
+    "refresh_token": "YOUR_REFRESH_TOKEN_HERE"
+  }'`}</pre>
+                    </div>
+                  </div>
 
-    const result = await response.json();
-    return result;
+                  <div>
+                    <h5 className="font-medium mb-2">Complete Bash Script Example</h5>
+                    <div className="bg-muted p-4 rounded-lg relative">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="absolute top-2 right-2"
+                        onClick={() => copyToClipboard(`#!/bin/bash
 
-  } catch (error) {
-    console.error('Error:', error.message);
-    throw error;
-  }
-};`}</pre>
+# Set your credentials
+EMAIL="user@example.com"
+PASSWORD="yourpassword"
+SUPABASE_URL="https://jtqnuibzmeqwyzckcpuf.supabase.co"
+SUPABASE_ANON_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp0cW51aWJ6bWVxd3l6Y2tjcHVmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTYxMDEzMDgsImV4cCI6MjA3MTY3NzMwOH0.dtjlHGGVQRXRCnoK0Yjf8kBvcYDe4huetdMEMf7VfvQ"
+
+# Step 1: Login and get JWT token
+echo "Logging in..."
+AUTH_RESPONSE=$(curl -s -X POST \\
+  "$SUPABASE_URL/auth/v1/token?grant_type=password" \\
+  -H "Content-Type: application/json" \\
+  -H "apikey: $SUPABASE_ANON_KEY" \\
+  -d "{
+    \\"email\\": \\"$EMAIL\\",
+    \\"password\\": \\"$PASSWORD\\"
+  }")
+
+# Extract JWT token
+JWT_TOKEN=$(echo $AUTH_RESPONSE | jq -r '.access_token')
+
+if [ "$JWT_TOKEN" = "null" ]; then
+  echo "Login failed: $AUTH_RESPONSE"
+  exit 1
+fi
+
+echo "Login successful! JWT Token: $JWT_TOKEN"
+
+# Step 2: Create campaign using JWT token
+echo "Creating campaign..."
+CAMPAIGN_RESPONSE=$(curl -s -X POST \\
+  "$SUPABASE_URL/functions/v1/create-campaign" \\
+  -H "Content-Type: application/json" \\
+  -H "Authorization: Bearer $JWT_TOKEN" \\
+  -d '{
+    "name": "My Campaign",
+    "platform": "instagram", 
+    "post_url": "https://instagram.com/p/example",
+    "post_id": "123456789",
+    "template": "Hi {{name}}, thanks for your comment!"
+  }')
+
+echo "Campaign creation response: $CAMPAIGN_RESPONSE"`)}
+                      >
+                        <Copy className="w-4 h-4" />
+                      </Button>
+                      <pre className="text-sm overflow-x-auto">{`#!/bin/bash
+
+# Set your credentials
+EMAIL="user@example.com"
+PASSWORD="yourpassword"
+SUPABASE_URL="https://jtqnuibzmeqwyzckcpuf.supabase.co"
+SUPABASE_ANON_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp0cW51aWJ6bWVxd3l6Y2tjcHVmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTYxMDEzMDgsImV4cCI6MjA3MTY3NzMwOH0.dtjlHGGVQRXRCnoK0Yjf8kBvcYDe4huetdMEMf7VfvQ"
+
+# Step 1: Login and get JWT token
+echo "Logging in..."
+AUTH_RESPONSE=$(curl -s -X POST \\
+  "$SUPABASE_URL/auth/v1/token?grant_type=password" \\
+  -H "Content-Type: application/json" \\
+  -H "apikey: $SUPABASE_ANON_KEY" \\
+  -d "{
+    \\"email\\": \\"$EMAIL\\",
+    \\"password\\": \\"$PASSWORD\\"
+  }")
+
+# Extract JWT token
+JWT_TOKEN=$(echo $AUTH_RESPONSE | jq -r '.access_token')
+
+if [ "$JWT_TOKEN" = "null" ]; then
+  echo "Login failed: $AUTH_RESPONSE"
+  exit 1
+fi
+
+echo "Login successful! JWT Token: $JWT_TOKEN"
+
+# Step 2: Create campaign using JWT token
+echo "Creating campaign..."
+CAMPAIGN_RESPONSE=$(curl -s -X POST \\
+  "$SUPABASE_URL/functions/v1/create-campaign" \\
+  -H "Content-Type: application/json" \\
+  -H "Authorization: Bearer $JWT_TOKEN" \\
+  -d '{
+    "name": "My Campaign",
+    "platform": "instagram", 
+    "post_url": "https://instagram.com/p/example",
+    "post_id": "123456789",
+    "template": "Hi {{name}}, thanks for your comment!"
+  }')
+
+echo "Campaign creation response: $CAMPAIGN_RESPONSE"`}</pre>
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="bg-yellow-50 dark:bg-yellow-900/20 p-4 rounded-lg border border-yellow-200 dark:border-yellow-800">
+                      <p className="text-sm text-yellow-800 dark:text-yellow-200">
+                        <strong>Important Notes:</strong><br/>
+                        • JWT tokens expire after 1 hour - use refresh token to get new ones<br/>
+                        • Save the refresh_token from login response for token renewal<br/>
+                        • Always handle authentication errors in your scripts<br/>
+                        • The bash script example requires <code>jq</code> for JSON parsing
+                      </p>
                     </div>
                   </div>
                 </div>
