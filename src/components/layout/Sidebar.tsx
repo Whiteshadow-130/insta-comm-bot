@@ -14,7 +14,8 @@ import {
   Facebook,
   Users,
   Zap,
-  LogOut
+  LogOut,
+  BookOpen
 } from "lucide-react";
 
 const Sidebar = () => {
@@ -27,6 +28,7 @@ const Sidebar = () => {
     { id: "campaigns", label: "Campaigns", icon: MessageSquare, badge: "3", path: "/campaigns" },
     { id: "analytics", label: "Analytics", icon: BarChart3, path: "/analytics" },
     { id: "accounts", label: "Accounts", icon: Users, path: "/accounts" },
+    { id: "api-docs", label: "API Docs", icon: BookOpen, path: "/api-docs" },
     { id: "settings", label: "Settings", icon: Settings, path: "/settings" },
   ];
 

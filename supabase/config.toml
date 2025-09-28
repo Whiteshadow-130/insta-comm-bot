@@ -65,3 +65,6 @@ verify_jwt = false
 
 [functions.user-facebook-connect]
 verify_jwt = true
+
+[functions.create-campaign]
+verify_jwt = true
