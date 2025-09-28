@@ -125,14 +125,188 @@ print(result)`;
                 All API requests require authentication using JWT tokens from Supabase Auth
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent className="space-y-6">
               <div className="bg-muted p-4 rounded-lg">
                 <p className="text-sm font-medium mb-2">Authorization Header:</p>
                 <code className="text-sm">Authorization: Bearer YOUR_JWT_TOKEN</code>
               </div>
-              <p className="text-sm text-muted-foreground">
-                Get your JWT token from the Supabase client after authentication. The token expires after 1 hour.
-              </p>
+
+              <div>
+                <h4 className="font-semibold mb-3">How to Get Your JWT Token</h4>
+                <div className="space-y-4">
+                  <div>
+                    <h5 className="font-medium mb-2">Step 1: Sign Up or Login</h5>
+                    <div className="bg-muted p-4 rounded-lg">
+                      <pre className="text-sm overflow-x-auto">{`// Sign up a new user
+const { data, error } = await supabase.auth.signUp({
+  email: 'user@example.com',
+  password: 'yourpassword'
+});
+
+// Or login existing user
+const { data, error } = await supabase.auth.signInWithPassword({
+  email: 'user@example.com',
+  password: 'yourpassword'
+});`}</pre>
+                    </div>
+                  </div>
+
+                  <div>
+                    <h5 className="font-medium mb-2">Step 2: Get the JWT Token from Session</h5>
+                    <div className="bg-muted p-4 rounded-lg">
+                      <pre className="text-sm overflow-x-auto">{`// Get current session and extract JWT token
+const { data: { session } } = await supabase.auth.getSession();
+const jwtToken = session?.access_token;
+
+console.log('Your JWT Token:', jwtToken);
+
+// Alternative: Listen for auth state changes
+supabase.auth.onAuthStateChange((event, session) => {
+  if (session) {
+    const jwtToken = session.access_token;
+    console.log('JWT Token:', jwtToken);
+  }
+});`}</pre>
+                    </div>
+                  </div>
+
+                  <div>
+                    <h5 className="font-medium mb-2">Step 3: Use Token in API Calls</h5>
+                    <div className="bg-muted p-4 rounded-lg">
+                      <pre className="text-sm overflow-x-auto">{`// Example: Using the token to create a campaign
+const createCampaign = async (campaignData) => {
+  const { data: { session } } = await supabase.auth.getSession();
+  
+  if (!session) {
+    throw new Error('User not authenticated');
+  }
+
+  const response = await fetch('${apiUrl}', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': \`Bearer \${session.access_token}\`
+    },
+    body: JSON.stringify(campaignData)
+  });
+
+  return response.json();
+};`}</pre>
+                    </div>
+                  </div>
+
+                  <div>
+                    <h5 className="font-medium mb-2">Step 4: Token Refresh (Automatic)</h5>
+                    <div className="bg-yellow-50 dark:bg-yellow-900/20 p-4 rounded-lg border border-yellow-200 dark:border-yellow-800">
+                      <p className="text-sm text-yellow-800 dark:text-yellow-200">
+                        <strong>Important:</strong> JWT tokens expire after 1 hour. The Supabase client automatically refreshes them, 
+                        but always get a fresh token before making API calls by calling <code>supabase.auth.getSession()</code>.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div>
+                    <h5 className="font-medium mb-2">Complete Example with Error Handling</h5>
+                    <div className="bg-muted p-4 rounded-lg relative">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="absolute top-2 right-2"
+                        onClick={() => copyToClipboard(`// Complete authentication flow
+import { supabase } from '@/integrations/supabase/client';
+
+const authenticateAndCreateCampaign = async (email, password, campaignData) => {
+  try {
+    // Step 1: Login
+    const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+      email,
+      password
+    });
+
+    if (authError) {
+      throw new Error(\`Authentication failed: \${authError.message}\`);
+    }
+
+    // Step 2: Get fresh session
+    const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+    
+    if (sessionError || !session) {
+      throw new Error('Failed to get session');
+    }
+
+    // Step 3: Make API call with JWT token
+    const response = await fetch('${apiUrl}', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': \`Bearer \${session.access_token}\`
+      },
+      body: JSON.stringify(campaignData)
+    });
+
+    if (!response.ok) {
+      throw new Error(\`API call failed: \${response.status}\`);
+    }
+
+    const result = await response.json();
+    return result;
+
+  } catch (error) {
+    console.error('Error:', error.message);
+    throw error;
+  }
+};`)}
+                      >
+                        <Copy className="w-4 h-4" />
+                      </Button>
+                      <pre className="text-sm overflow-x-auto">{`// Complete authentication flow
+import { supabase } from '@/integrations/supabase/client';
+
+const authenticateAndCreateCampaign = async (email, password, campaignData) => {
+  try {
+    // Step 1: Login
+    const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+      email,
+      password
+    });
+
+    if (authError) {
+      throw new Error(\`Authentication failed: \${authError.message}\`);
+    }
+
+    // Step 2: Get fresh session
+    const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+    
+    if (sessionError || !session) {
+      throw new Error('Failed to get session');
+    }
+
+    // Step 3: Make API call with JWT token
+    const response = await fetch('${apiUrl}', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': \`Bearer \${session.access_token}\`
+      },
+      body: JSON.stringify(campaignData)
+    });
+
+    if (!response.ok) {
+      throw new Error(\`API call failed: \${response.status}\`);
+    }
+
+    const result = await response.json();
+    return result;
+
+  } catch (error) {
+    console.error('Error:', error.message);
+    throw error;
+  }
+};`}</pre>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </CardContent>
           </Card>
 
