@@ -74,23 +74,30 @@ Deno.serve(async (req) => {
         )
       }
 
-      if (connected_account_id) {
-        const { data: account, error: accountError } = await supabase
-          .from('connected_accounts').select('id')
-          .eq('id', connected_account_id).eq('user_id', user.id).single()
+      const { data: account } = await supabaseService
+  .from('connected_accounts')
+  .select('id')
+  .eq('id', connected_account_id)
+  .eq('user_id', user.id)
+  .maybeSingle()
 
-        if (accountError || !account) {
-          const errorResp = { error: 'Invalid connected account ID' };
-          await logApiCall(supabaseService, {
-            user_id: user.id, function_name: 'create-campaign', method: 'POST',
-            status_code: 400, request_body: body, response_body: errorResp,
-            error_message: 'Invalid connected account', duration_ms: Date.now() - startTime,
-          });
-          return new Response(JSON.stringify(errorResp),
-            { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-          )
-        }
-      }
+if (!account) {
+  const errorResp = { error: 'Invalid connected account ID' }
+  await logApiCall(supabaseService, {
+    user_id: user.id,
+    function_name: 'create-campaign',
+    method: 'POST',
+    status_code: 400,
+    request_body: body,
+    response_body: errorResp,
+    error_message: 'Invalid connected account',
+    duration_ms: Date.now() - startTime,
+  })
+  return new Response(JSON.stringify(errorResp), {
+    status: 400,
+    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+  })
+}
 
       const { data: campaign, error: campaignError } = await supabase
         .from('campaigns')
