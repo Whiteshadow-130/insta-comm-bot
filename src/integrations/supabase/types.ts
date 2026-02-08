@@ -14,48 +14,6 @@ export type Database = {
   }
   public: {
     Tables: {
-      api_logs: {
-        Row: {
-          created_at: string
-          duration_ms: number | null
-          error_message: string | null
-          function_name: string
-          id: string
-          ip_address: string | null
-          method: string
-          request_body: Json | null
-          response_body: Json | null
-          status_code: number
-          user_id: string
-        }
-        Insert: {
-          created_at?: string
-          duration_ms?: number | null
-          error_message?: string | null
-          function_name: string
-          id?: string
-          ip_address?: string | null
-          method?: string
-          request_body?: Json | null
-          response_body?: Json | null
-          status_code?: number
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          duration_ms?: number | null
-          error_message?: string | null
-          function_name?: string
-          id?: string
-          ip_address?: string | null
-          method?: string
-          request_body?: Json | null
-          response_body?: Json | null
-          status_code?: number
-          user_id?: string
-        }
-        Relationships: []
-      }
       automation_rules: {
         Row: {
           campaign_id: string
@@ -64,7 +22,6 @@ export type Database = {
           dm_template: string
           id: string
           is_active: boolean
-          reply_template: string | null
           trigger_comment: string
           updated_at: string
         }
@@ -75,7 +32,6 @@ export type Database = {
           dm_template: string
           id?: string
           is_active?: boolean
-          reply_template?: string | null
           trigger_comment: string
           updated_at?: string
         }
@@ -86,7 +42,6 @@ export type Database = {
           dm_template?: string
           id?: string
           is_active?: boolean
-          reply_template?: string | null
           trigger_comment?: string
           updated_at?: string
         }
@@ -364,10 +319,8 @@ export type Database = {
           app_name: string | null
           app_secret: string
           created_at: string
-          expired_page_app_tkoen: string | null
           id: string
           is_active: boolean
-          page_app_token: string | null
           updated_at: string
           user_id: string
         }
@@ -377,10 +330,8 @@ export type Database = {
           app_name?: string | null
           app_secret: string
           created_at?: string
-          expired_page_app_tkoen?: string | null
           id?: string
           is_active?: boolean
-          page_app_token?: string | null
           updated_at?: string
           user_id: string
         }
@@ -390,10 +341,8 @@ export type Database = {
           app_name?: string | null
           app_secret?: string
           created_at?: string
-          expired_page_app_tkoen?: string | null
           id?: string
           is_active?: boolean
-          page_app_token?: string | null
           updated_at?: string
           user_id?: string
         }
@@ -404,7 +353,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      auto_sync_posts: { Args: never; Returns: undefined }
+      auto_sync_posts: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never
