@@ -109,12 +109,20 @@ Deno.serve(async (req) => {
     const { accountId } = await req.json()
     console.log('Fetching posts for account:', { accountId, userId })
 
-    const { data: account, error: accountError } = await supabaseService
-      .from('connected_accounts')
-      .select('*')
-      .eq('id', accountId)
-      .eq('user_id', userId)
-      .single()
+    const { data: account } = await supabaseService
+  .from('connected_accounts')
+  .select('id')
+  .eq('id', connected_account_id)
+  .eq('user_id', user.id)
+  .single()
+
+if (!account) {
+  return new Response(
+    JSON.stringify({ error: 'Invalid connected account ID' }),
+    { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+  )
+}
+
 
     if (accountError || !account) {
       await logApiCall(supabaseService, {
