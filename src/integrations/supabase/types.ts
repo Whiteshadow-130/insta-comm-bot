@@ -22,6 +22,7 @@ export type Database = {
           dm_template: string
           id: string
           is_active: boolean
+          reply_template: string | null
           trigger_comment: string
           updated_at: string
         }
@@ -32,6 +33,7 @@ export type Database = {
           dm_template: string
           id?: string
           is_active?: boolean
+          reply_template?: string | null
           trigger_comment: string
           updated_at?: string
         }
@@ -42,6 +44,7 @@ export type Database = {
           dm_template?: string
           id?: string
           is_active?: boolean
+          reply_template?: string | null
           trigger_comment?: string
           updated_at?: string
         }
@@ -319,8 +322,10 @@ export type Database = {
           app_name: string | null
           app_secret: string
           created_at: string
+          expired_page_app_tkoen: string | null
           id: string
           is_active: boolean
+          page_app_token: string | null
           updated_at: string
           user_id: string
         }
@@ -330,8 +335,10 @@ export type Database = {
           app_name?: string | null
           app_secret: string
           created_at?: string
+          expired_page_app_tkoen?: string | null
           id?: string
           is_active?: boolean
+          page_app_token?: string | null
           updated_at?: string
           user_id: string
         }
@@ -341,8 +348,10 @@ export type Database = {
           app_name?: string | null
           app_secret?: string
           created_at?: string
+          expired_page_app_tkoen?: string | null
           id?: string
           is_active?: boolean
+          page_app_token?: string | null
           updated_at?: string
           user_id?: string
         }
@@ -353,10 +362,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      auto_sync_posts: {
-        Args: Record<PropertyKey, never>
-        Returns: undefined
-      }
+      auto_sync_posts: { Args: never; Returns: undefined }
     }
     Enums: {
       [_ in never]: never
