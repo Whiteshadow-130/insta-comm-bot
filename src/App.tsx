@@ -9,6 +9,7 @@ import Analytics from "./pages/Analytics";
 import Accounts from "./pages/Accounts";
 import Settings from "./pages/Settings";
 import ApiDocs from "./pages/ApiDocs";
+import ApiLogs from "./pages/ApiLogs";
 import AuthPage from "./components/auth/AuthPage";
 import NotFound from "./pages/NotFound";
 
@@ -28,6 +29,7 @@ const App = () => (
           <Route path="/accounts" element={<Accounts />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/api-docs" element={<ApiDocs />} />
+          <Route path="/api-logs" element={<ApiLogs />} />
           <Route path="/auth" element={<AuthPage />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />

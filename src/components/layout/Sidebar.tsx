@@ -15,7 +15,8 @@ import {
   Users,
   Zap,
   LogOut,
-  BookOpen
+  BookOpen,
+  FileText
 } from "lucide-react";
 
 const Sidebar = () => {
@@ -29,6 +30,7 @@ const Sidebar = () => {
     { id: "analytics", label: "Analytics", icon: BarChart3, path: "/analytics" },
     { id: "accounts", label: "Accounts", icon: Users, path: "/accounts" },
     { id: "api-docs", label: "API Docs", icon: BookOpen, path: "/api-docs" },
+    { id: "api-logs", label: "API Logs", icon: FileText, path: "/api-logs" },
     { id: "settings", label: "Settings", icon: Settings, path: "/settings" },
   ];
 
