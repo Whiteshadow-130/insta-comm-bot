@@ -34,10 +34,9 @@ Deno.serve(async (req) => {
   );
 
   try {
-    const supabase = createClient(
-      Deno.env.get('SUPABASE_URL')!,
-      Deno.env.get('SUPABASE_ANON_KEY')!
-    );
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')!
+    const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY')!
+    const supabase = createClient(supabaseUrl, supabaseAnonKey)
 
     const authHeader = req.headers.get('Authorization')
     if (!authHeader) {
@@ -63,78 +62,125 @@ Deno.serve(async (req) => {
       const { name, platform, post_url, post_id, template, connected_account_id } = body
 
       if (!name || !platform || !post_url || !post_id || !template) {
-        const errorResp = { error: 'Missing required fields', required: ['name', 'platform', 'post_url', 'post_id', 'template'] };
+        const errorResp = { 
+          error: 'Missing required fields', 
+          required: ['name', 'platform', 'post_url', 'post_id', 'template'] 
+        };
         await logApiCall(supabaseService, {
-          user_id: user.id, function_name: 'create-campaign', method: 'POST',
-          status_code: 400, request_body: body, response_body: errorResp,
-          error_message: 'Missing required fields', duration_ms: Date.now() - startTime,
+          user_id: user.id, 
+          function_name: 'create-campaign', 
+          method: 'POST',
+          status_code: 400, 
+          request_body: body, 
+          response_body: errorResp,
+          error_message: 'Missing required fields', 
+          duration_ms: Date.now() - startTime,
         });
-        return new Response(JSON.stringify(errorResp),
+        return new Response(
+          JSON.stringify(errorResp),
           { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         )
       }
 
-      const { data: account } = await supabaseService
-  .from('connected_accounts')
-  .select('id')
-  .eq('id', connected_account_id)
-  .eq('user_id', user.id)
-  .maybeSingle()
+      // If connected_account_id is provided, verify it belongs to the user
+      if (connected_account_id) {
+        const { data: account, error: accountError } = await supabase
+          .from('connected_accounts')
+          .select('id')
+          .eq('id', connected_account_id)
+          .eq('user_id', user.id)
+          .single()
 
-if (!account) {
-  const errorResp = { error: 'Invalid connected account ID' }
-  await logApiCall(supabaseService, {
-    user_id: user.id,
-    function_name: 'create-campaign',
-    method: 'POST',
-    status_code: 400,
-    request_body: body,
-    response_body: errorResp,
-    error_message: 'Invalid connected account',
-    duration_ms: Date.now() - startTime,
-  })
-  return new Response(JSON.stringify(errorResp), {
-    status: 400,
-    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-  })
-}
+        if (accountError || !account) {
+          console.error('Connected account validation error:', accountError)
+          const errorResp = { 
+            error: 'Invalid connected account ID or account does not belong to user' 
+          };
+          await logApiCall(supabaseService, {
+            user_id: user.id, 
+            function_name: 'create-campaign', 
+            method: 'POST',
+            status_code: 400, 
+            request_body: body, 
+            response_body: errorResp,
+            error_message: `Invalid connected account: ${accountError?.message || 'Not found'}`, 
+            duration_ms: Date.now() - startTime,
+          });
+          return new Response(
+            JSON.stringify(errorResp),
+            { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          )
+        }
+      }
 
+      // Create the campaign
       const { data: campaign, error: campaignError } = await supabase
         .from('campaigns')
-        .insert({ name, platform, post_url, post_id, template, connected_account_id, user_id: user.id, status: 'active' })
-        .select().single()
+        .insert({
+          name,
+          platform,
+          post_url,
+          post_id,
+          template,
+          connected_account_id,
+          user_id: user.id,
+          status: 'active'
+        })
+        .select()
+        .single()
 
       if (campaignError) {
         console.error('Campaign creation error:', campaignError)
-        const errorResp = { error: 'Failed to create campaign', details: campaignError.message };
+        const errorResp = { 
+          error: 'Failed to create campaign', 
+          details: campaignError.message 
+        };
         await logApiCall(supabaseService, {
-          user_id: user.id, function_name: 'create-campaign', method: 'POST',
-          status_code: 500, request_body: body, response_body: errorResp,
-          error_message: campaignError.message, duration_ms: Date.now() - startTime,
+          user_id: user.id, 
+          function_name: 'create-campaign', 
+          method: 'POST',
+          status_code: 500, 
+          request_body: body, 
+          response_body: errorResp,
+          error_message: campaignError.message, 
+          duration_ms: Date.now() - startTime,
         });
-        return new Response(JSON.stringify(errorResp),
+        return new Response(
+          JSON.stringify(errorResp),
           { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         )
       }
 
-      const successResp = { success: true, campaign, message: 'Campaign created successfully' };
+      const successResp = { 
+        success: true, 
+        campaign,
+        message: 'Campaign created successfully' 
+      };
       await logApiCall(supabaseService, {
-        user_id: user.id, function_name: 'create-campaign', method: 'POST',
-        status_code: 201, request_body: body, response_body: { success: true, campaign_id: campaign.id },
+        user_id: user.id, 
+        function_name: 'create-campaign', 
+        method: 'POST',
+        status_code: 201, 
+        request_body: body, 
+        response_body: { success: true, campaign_id: campaign.id },
         duration_ms: Date.now() - startTime,
       });
 
-      return new Response(JSON.stringify(successResp),
+      return new Response(
+        JSON.stringify(successResp),
         { status: 201, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }
 
-    return new Response(JSON.stringify({ error: 'Method not allowed' }),
+    return new Response(
+      JSON.stringify({ error: 'Method not allowed' }),
       { status: 405, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     )
+
   } catch (error) {
     console.error('Unexpected error:', error)
-    return new Response(JSON.stringify({ error: 'Internal server error' }),
+    return new Response(
+      JSON.stringify({ error: 'Internal server error' }),
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     )
   }
