@@ -3,27 +3,19 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import PostSelector from "./PostSelector";
 import CommentConditions from "./CommentConditions";
 import DMTemplateManager from "./DMTemplateManager";
+import StoryTemplateForm from "./StoryTemplateForm";
 import { 
-  Plus,
-  Instagram,
-  Facebook,
-  Play,
-  Pause,
-  Edit,
-  Trash2,
-  Copy,
-  MessageSquare,
-  Users,
-  TrendingUp,
-  Search,
-  Filter
+  Plus, Instagram, Facebook, Play, Pause, Edit, Trash2, Copy,
+  MessageSquare, Users, TrendingUp, Search, Filter, BookImage
 } from "lucide-react";
 
 interface Campaign {
@@ -34,6 +26,7 @@ interface Campaign {
   post_url: string;
   post_id: string;
   template: string;
+  campaign_type: string;
   created_at: string;
   updated_at: string;
   connected_account_id?: string;
@@ -50,351 +43,161 @@ const CampaignManager = () => {
   const [loading, setLoading] = useState(true);
   const { toast } = useToast();
 
-  useEffect(() => {
-    fetchCampaigns();
-  }, []);
+  useEffect(() => { fetchCampaigns(); }, []);
 
   const fetchCampaigns = async () => {
     try {
-      // First, get all campaigns
       const { data: campaignsData, error: campaignsError } = await supabase
         .from('campaigns')
         .select('*')
         .order('created_at', { ascending: false });
 
       if (campaignsError) throw campaignsError;
+      if (!campaignsData) { setCampaigns([]); return; }
 
-      if (!campaignsData) {
-        setCampaigns([]);
-        return;
-      }
-
-      // Then get counts for each campaign
       const campaignsWithCounts = await Promise.all(
         campaignsData.map(async (campaign) => {
-          // Get messages count
-          const { count: messagesCount, error: messagesError } = await supabase
-            .from('messages')
-            .select('*', { count: 'exact', head: true })
-            .eq('campaign_id', campaign.id);
-
-          if (messagesError) {
-            console.error(`Error fetching messages count for campaign ${campaign.id}:`, messagesError);
-          }
-
-          // Get events count  
-          const { count: eventsCount, error: eventsError } = await supabase
-            .from('events')
-            .select('*', { count: 'exact', head: true })
-            .eq('campaign_id', campaign.id);
-
-          if (eventsError) {
-            console.error(`Error fetching events count for campaign ${campaign.id}:`, eventsError);
-          }
-
-          const messages_count = messagesCount || 0;
-          const events_count = eventsCount || 0;
-          const response_rate = events_count > 0 ? Math.round((messages_count / events_count) * 100) : 0;
-
-          return {
-            ...campaign,
-            messages_count,
-            events_count,
-            response_rate
-          };
+          const { count: messagesCount } = await supabase
+            .from('messages').select('*', { count: 'exact', head: true }).eq('campaign_id', campaign.id);
+          const { count: eventsCount } = await supabase
+            .from('events').select('*', { count: 'exact', head: true }).eq('campaign_id', campaign.id);
+          const mc = messagesCount || 0;
+          const ec = eventsCount || 0;
+          return { ...campaign, messages_count: mc, events_count: ec, response_rate: ec > 0 ? Math.round((mc / ec) * 100) : 0 };
         })
       );
-
       setCampaigns(campaignsWithCounts);
     } catch (error) {
       console.error('Error fetching campaigns:', error);
-      toast({
-        title: "Error",
-        description: "Failed to load campaigns",
-        variant: "destructive",
-      });
-    } finally {
-      setLoading(false);
+      toast({ title: "Error", description: "Failed to load campaigns", variant: "destructive" });
+    } finally { setLoading(false); }
+  };
+
+  const filteredCampaigns = campaigns.filter(c => c.name.toLowerCase().includes(searchTerm.toLowerCase()));
+
+  const toggleCampaignStatus = async (id: string, status: string) => {
+    const newStatus = status === 'active' ? 'paused' : 'active';
+    const { error } = await supabase.from('campaigns').update({ status: newStatus }).eq('id', id);
+    if (!error) {
+      setCampaigns(campaigns.map(c => c.id === id ? { ...c, status: newStatus } : c));
+      toast({ title: "Success", description: `Campaign ${newStatus}` });
     }
   };
 
-  const filteredCampaigns = campaigns.filter(campaign =>
-    campaign.name.toLowerCase().includes(searchTerm.toLowerCase())
-  );
-
-  const toggleCampaignStatus = async (campaignId: string, currentStatus: string) => {
-    try {
-      const newStatus = currentStatus === 'active' ? 'paused' : 'active';
-      const { error } = await supabase
-        .from('campaigns')
-        .update({ status: newStatus })
-        .eq('id', campaignId);
-
-      if (error) throw error;
-
-      setCampaigns(campaigns.map(campaign => 
-        campaign.id === campaignId 
-          ? { ...campaign, status: newStatus }
-          : campaign
-      ));
-
-      toast({
-        title: "Success",
-        description: `Campaign ${newStatus === 'active' ? 'activated' : 'paused'}`,
-      });
-    } catch (error) {
-      console.error('Error updating campaign status:', error);
-      toast({
-        title: "Error",
-        description: "Failed to update campaign status",
-        variant: "destructive",
-      });
-    }
-  };
-
-  const deleteCampaign = async (campaignId: string) => {
-    if (!confirm('Are you sure you want to delete this campaign?')) return;
-    
-    try {
-      const { error } = await supabase
-        .from('campaigns')
-        .delete()
-        .eq('id', campaignId);
-
-      if (error) throw error;
-
-      setCampaigns(campaigns.filter(campaign => campaign.id !== campaignId));
-      toast({
-        title: "Success",
-        description: "Campaign deleted successfully",
-      });
-    } catch (error) {
-      console.error('Error deleting campaign:', error);
-      toast({
-        title: "Error",
-        description: "Failed to delete campaign",
-        variant: "destructive",
-      });
+  const deleteCampaign = async (id: string) => {
+    if (!confirm('Delete this campaign?')) return;
+    const { error } = await supabase.from('campaigns').delete().eq('id', id);
+    if (!error) {
+      setCampaigns(campaigns.filter(c => c.id !== id));
+      toast({ title: "Success", description: "Campaign deleted" });
     }
   };
 
   const cloneCampaign = async (campaign: Campaign) => {
     try {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error('User not authenticated');
-
-      const { data: newCampaign, error: campaignError } = await supabase
-        .from('campaigns')
-        .insert({
-          name: `${campaign.name} (Copy)`,
-          platform: campaign.platform,
-          post_url: campaign.post_url,
-          post_id: campaign.post_id,
-          template: campaign.template,
-          user_id: user.id,
-          status: 'paused'
-        })
-        .select()
-        .single();
-
-      if (campaignError) throw campaignError;
-
-      // Clone automation rules
-      const { data: rules } = await supabase
-        .from('automation_rules')
-        .select('*')
-        .eq('campaign_id', campaign.id);
-
-      if (rules && rules.length > 0) {
-        const { error: rulesError } = await supabase
-          .from('automation_rules')
-          .insert(rules.map(rule => ({
-            campaign_id: newCampaign.id,
-            trigger_comment: rule.trigger_comment,
-            dm_template: rule.dm_template,
-            check_follow_status: rule.check_follow_status,
-            is_active: rule.is_active
-          })));
-
-        if (rulesError) throw rulesError;
+      if (!user) throw new Error('Not authenticated');
+      const { data: newCampaign, error } = await supabase.from('campaigns')
+        .insert({ name: `${campaign.name} (Copy)`, platform: campaign.platform, post_url: campaign.post_url, post_id: campaign.post_id, template: campaign.template, campaign_type: campaign.campaign_type, user_id: user.id, status: 'paused' })
+        .select().single();
+      if (error) throw error;
+      const { data: rules } = await supabase.from('automation_rules').select('*').eq('campaign_id', campaign.id);
+      if (rules?.length) {
+        await supabase.from('automation_rules').insert(rules.map(r => ({
+          campaign_id: newCampaign.id, trigger_comment: r.trigger_comment, dm_template: r.dm_template,
+          check_follow_status: r.check_follow_status, is_active: r.is_active, reply_template: r.reply_template,
+          button_url: r.button_url, reply_text: r.reply_text
+        })));
       }
-
       fetchCampaigns();
-      toast({
-        title: "Success",
-        description: "Campaign cloned successfully",
-      });
-    } catch (error) {
-      console.error('Error cloning campaign:', error);
-      toast({
-        title: "Error",
-        description: "Failed to clone campaign",
-        variant: "destructive",
-      });
-    }
+      toast({ title: "Success", description: "Campaign cloned" });
+    } catch { toast({ title: "Error", description: "Failed to clone", variant: "destructive" }); }
   };
 
-  const handleEditCampaign = (campaign: Campaign) => {
-    setEditingCampaign(campaign);
-    setIsCreateDialogOpen(true);
-  };
-
-  const handleCreateCampaign = () => {
-    setEditingCampaign(null);
-    setIsCreateDialogOpen(true);
-  };
-
-  const handleCloseDialog = () => {
-    setIsCreateDialogOpen(false);
-    setEditingCampaign(null);
+  const getCampaignTypeIcon = (type: string) => {
+    if (type === 'story') return <BookImage className="w-4 h-4 text-primary" />;
+    return null;
   };
 
   return (
     <div className="space-y-6 animate-fade-in-up">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row gap-4 justify-between">
         <div>
           <h1 className="text-2xl font-bold text-card-foreground">Campaign Manager</h1>
           <p className="text-muted-foreground">Create and manage your auto-DM campaigns</p>
         </div>
-        
-        <Button 
-          variant="hero" 
-          size="lg" 
-          onClick={handleCreateCampaign}
-        >
-          <Plus className="w-4 h-4 mr-2" />
-          Create Campaign
+        <Button variant="hero" size="lg" onClick={() => { setEditingCampaign(null); setIsCreateDialogOpen(true); }}>
+          <Plus className="w-4 h-4 mr-2" />Create Campaign
         </Button>
       </div>
 
-      {/* Search and Filters */}
       <Card className="p-4">
         <div className="flex flex-col sm:flex-row gap-4">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
-            <Input
-              placeholder="Search campaigns..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-10"
-            />
+            <Input placeholder="Search campaigns..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="pl-10" />
           </div>
           <Select>
             <SelectTrigger className="w-40">
-              <Filter className="w-4 h-4 mr-2" />
-              <SelectValue placeholder="All Status" />
+              <Filter className="w-4 h-4 mr-2" /><SelectValue placeholder="All Status" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Status</SelectItem>
               <SelectItem value="active">Active</SelectItem>
               <SelectItem value="paused">Paused</SelectItem>
-              <SelectItem value="completed">Completed</SelectItem>
             </SelectContent>
           </Select>
         </div>
       </Card>
 
-      {/* Campaigns Grid */}
       <div className="grid gap-6">
         {filteredCampaigns.map((campaign) => (
           <Card key={campaign.id} className="p-6 hover:shadow-elegant transition-all duration-300">
             <div className="flex flex-col lg:flex-row gap-6">
-              {/* Campaign Info */}
               <div className="flex-1">
                 <div className="flex items-center gap-3 mb-3">
-                  {campaign.platform === "instagram" ? (
-                    <Instagram className="w-5 h-5 text-primary" />
-                  ) : (
-                    <Facebook className="w-5 h-5 text-primary" />
-                  )}
+                  {campaign.platform === "instagram" ? <Instagram className="w-5 h-5 text-primary" /> : <Facebook className="w-5 h-5 text-primary" />}
+                  {getCampaignTypeIcon(campaign.campaign_type)}
                   <h3 className="text-lg font-semibold text-card-foreground">{campaign.name}</h3>
-                  <Badge variant={campaign.status === "active" ? "default" : "secondary"}>
-                    {campaign.status}
-                  </Badge>
+                  <Badge variant={campaign.status === "active" ? "default" : "secondary"}>{campaign.status}</Badge>
+                  <Badge variant="outline" className="text-xs capitalize">{campaign.campaign_type || 'post'}</Badge>
                 </div>
-                
                 <div className="space-y-2">
-                  <p className="text-sm text-muted-foreground">
-                    <strong>Post URL:</strong> {campaign.post_url}
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    <strong>Template:</strong> {campaign.template}
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    <strong>Created:</strong> {new Date(campaign.created_at).toLocaleDateString()}
-                  </p>
+                  <p className="text-sm text-muted-foreground"><strong>{campaign.campaign_type === 'story' ? 'Story ID:' : 'Post URL:'}</strong> {campaign.campaign_type === 'story' ? campaign.post_id : campaign.post_url}</p>
+                  <p className="text-sm text-muted-foreground"><strong>Template:</strong> {campaign.template}</p>
+                  <p className="text-sm text-muted-foreground"><strong>Created:</strong> {new Date(campaign.created_at).toLocaleDateString()}</p>
                 </div>
               </div>
-
-              {/* Stats */}
               <div className="lg:w-80">
                 <div className="grid grid-cols-3 gap-4 mb-4">
                   <div className="text-center">
-                    <div className="flex items-center justify-center gap-1 text-primary mb-1">
-                      <MessageSquare className="w-4 h-4" />
-                    </div>
+                    <MessageSquare className="w-4 h-4 text-primary mx-auto mb-1" />
                     <p className="text-xl font-bold text-card-foreground">{campaign.messages_count || 0}</p>
                     <p className="text-xs text-muted-foreground">Messages</p>
                   </div>
                   <div className="text-center">
-                    <div className="flex items-center justify-center gap-1 text-accent mb-1">
-                      <TrendingUp className="w-4 h-4" />
-                    </div>
+                    <TrendingUp className="w-4 h-4 text-accent mx-auto mb-1" />
                     <p className="text-xl font-bold text-card-foreground">{campaign.response_rate || 0}%</p>
                     <p className="text-xs text-muted-foreground">Response</p>
                   </div>
                   <div className="text-center">
-                    <div className="flex items-center justify-center gap-1 text-success mb-1">
-                      <Users className="w-4 h-4" />
-                    </div>
+                    <Users className="w-4 h-4 text-success mx-auto mb-1" />
                     <p className="text-xl font-bold text-card-foreground">{Math.floor((campaign.messages_count || 0) * 0.15)}</p>
                     <p className="text-xs text-muted-foreground">Leads</p>
                   </div>
                 </div>
-
-                {/* Actions */}
                 <div className="flex gap-2 flex-wrap">
-                  <Button 
-                    variant="outline" 
-                    size="sm"
-                    onClick={() => toggleCampaignStatus(campaign.id, campaign.status)}
-                  >
-                    {campaign.status === "active" ? (
-                      <>
-                        <Pause className="w-3 h-3 mr-1" />
-                        Pause
-                      </>
-                    ) : (
-                      <>
-                        <Play className="w-3 h-3 mr-1" />
-                        Start
-                      </>
-                    )}
+                  <Button variant="outline" size="sm" onClick={() => toggleCampaignStatus(campaign.id, campaign.status)}>
+                    {campaign.status === "active" ? <><Pause className="w-3 h-3 mr-1" />Pause</> : <><Play className="w-3 h-3 mr-1" />Start</>}
                   </Button>
-                  <Button 
-                    variant="outline" 
-                    size="sm"
-                    onClick={() => handleEditCampaign(campaign)}
-                  >
-                    <Edit className="w-3 h-3 mr-1" />
-                    Edit
+                  <Button variant="outline" size="sm" onClick={() => { setEditingCampaign(campaign); setIsCreateDialogOpen(true); }}>
+                    <Edit className="w-3 h-3 mr-1" />Edit
                   </Button>
-                  <Button 
-                    variant="outline" 
-                    size="sm"
-                    onClick={() => cloneCampaign(campaign)}
-                  >
-                    <Copy className="w-3 h-3 mr-1" />
-                    Clone
+                  <Button variant="outline" size="sm" onClick={() => cloneCampaign(campaign)}>
+                    <Copy className="w-3 h-3 mr-1" />Clone
                   </Button>
-                  <Button 
-                    variant="outline" 
-                    size="sm"
-                    onClick={() => deleteCampaign(campaign.id)}
-                  >
-                    <Trash2 className="w-3 h-3 mr-1" />
-                    Delete
+                  <Button variant="outline" size="sm" onClick={() => deleteCampaign(campaign.id)}>
+                    <Trash2 className="w-3 h-3 mr-1" />Delete
                   </Button>
                 </div>
               </div>
@@ -407,26 +210,20 @@ const CampaignManager = () => {
         <Card className="p-12 text-center">
           <MessageSquare className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
           <h3 className="text-lg font-medium text-card-foreground mb-2">No campaigns found</h3>
-          <p className="text-muted-foreground mb-4">
-            {searchTerm ? "Try adjusting your search terms" : "Create your first campaign to get started"}
-          </p>
-          <Button variant="hero" onClick={handleCreateCampaign}>
-            <Plus className="w-4 h-4 mr-2" />
-            Create Campaign
+          <p className="text-muted-foreground mb-4">{searchTerm ? "Try adjusting your search" : "Create your first campaign"}</p>
+          <Button variant="hero" onClick={() => { setEditingCampaign(null); setIsCreateDialogOpen(true); }}>
+            <Plus className="w-4 h-4 mr-2" />Create Campaign
           </Button>
         </Card>
       )}
 
-      {/* Dialog for Creating/Editing Campaign */}
-      <Dialog open={isCreateDialogOpen} onOpenChange={handleCloseDialog}>
+      <Dialog open={isCreateDialogOpen} onOpenChange={() => { setIsCreateDialogOpen(false); setEditingCampaign(null); }}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>
-              {editingCampaign ? 'Edit Campaign' : 'Create New Campaign'}
-            </DialogTitle>
+            <DialogTitle>{editingCampaign ? 'Edit Campaign' : 'Create New Campaign'}</DialogTitle>
           </DialogHeader>
           <CreateCampaignForm 
-            onClose={handleCloseDialog} 
+            onClose={() => { setIsCreateDialogOpen(false); setEditingCampaign(null); }} 
             editingCampaign={editingCampaign}
             onSuccess={fetchCampaigns}
           />
@@ -436,373 +233,277 @@ const CampaignManager = () => {
   );
 };
 
-const CreateCampaignForm = ({ 
-  onClose, 
-  editingCampaign,
-  onSuccess 
-}: { 
-  onClose: () => void;
-  editingCampaign?: Campaign | null;
-  onSuccess?: () => void;
+// ── Create/Edit Form ─────────────────────────────────────────────────
+
+const CreateCampaignForm = ({ onClose, editingCampaign, onSuccess }: { 
+  onClose: () => void; editingCampaign?: Campaign | null; onSuccess?: () => void;
 }) => {
-  const [formData, setFormData] = useState({
-    name: editingCampaign?.name || "",
-    connected_account_id: "",
-  });
-  const [selectedPost, setSelectedPost] = useState<{
-    post_id: string;
-    post_url: string;
-    platform: string;
-    connected_account_id: string;
-  } | null>(editingCampaign ? {
-    post_id: editingCampaign.post_id,
-    post_url: editingCampaign.post_url,
-    platform: editingCampaign.platform,
-    connected_account_id: editingCampaign.connected_account_id || ""
-  } : null);
-  const [commentConditions, setCommentConditions] = useState({
-    type: 'any' as 'any' | 'keywords',
-    keywords: [] as string[],
-    checkFollowStatus: true
-  });
+  const [campaignType, setCampaignType] = useState<'post' | 'reel' | 'story'>(
+    (editingCampaign?.campaign_type as any) || 'post'
+  );
+  const [formData, setFormData] = useState({ name: editingCampaign?.name || "", connected_account_id: "" });
+  const [selectedPost, setSelectedPost] = useState<{ post_id: string; post_url: string; platform: string; connected_account_id: string } | null>(
+    editingCampaign ? { post_id: editingCampaign.post_id, post_url: editingCampaign.post_url, platform: editingCampaign.platform, connected_account_id: editingCampaign.connected_account_id || "" } : null
+  );
+  const [storyId, setStoryId] = useState(editingCampaign?.campaign_type === 'story' ? editingCampaign.post_id : "");
+  const [commentConditions, setCommentConditions] = useState({ type: 'any' as 'any' | 'keywords', keywords: [] as string[], checkFollowStatus: true });
   const [selectedTemplate, setSelectedTemplate] = useState("");
   const [customTemplate, setCustomTemplate] = useState(editingCampaign?.template || "");
+  const [storyReplyText, setStoryReplyText] = useState("");
+  const [storyButtonUrl, setStoryButtonUrl] = useState("");
   const [currentStep, setCurrentStep] = useState(1);
   const [loading, setLoading] = useState(false);
+  const [connectedAccountId, setConnectedAccountId] = useState(editingCampaign?.connected_account_id || "");
+  const [accounts, setAccounts] = useState<{ id: string; platform: string; account_name: string }[]>([]);
   const { toast } = useToast();
 
-  // Reset form when dialog opens/closes or editing campaign changes
   useEffect(() => {
+    fetchAccounts();
     if (editingCampaign) {
-      setFormData({
-        name: editingCampaign.name,
-        connected_account_id: editingCampaign.connected_account_id || "",
-      });
-      setSelectedPost({
-        post_id: editingCampaign.post_id,
-        post_url: editingCampaign.post_url,
-        platform: editingCampaign.platform,
-        connected_account_id: editingCampaign.connected_account_id || ""
-      });
-      setCustomTemplate(editingCampaign.template);
       loadAutomationRules(editingCampaign.id);
-    } else {
-      // Reset form for new campaign
-      setFormData({
-        name: "",
-        connected_account_id: "",
-      });
-      setSelectedPost(null);
-      setCommentConditions({
-        type: 'any',
-        keywords: [],
-        checkFollowStatus: true
-      });
-      setSelectedTemplate("");
-      setCustomTemplate("");
-      setCurrentStep(1);
     }
   }, [editingCampaign]);
 
+  const fetchAccounts = async () => {
+    const { data } = await supabase.from('connected_accounts').select('id, platform, account_name').eq('is_active', true);
+    setAccounts(data || []);
+  };
+
   const loadAutomationRules = async (campaignId: string) => {
-    try {
-      const { data, error } = await supabase
-        .from('automation_rules')
-        .select('*')
-        .eq('campaign_id', campaignId)
-        .single();
-
-      if (error && error.code !== 'PGRST116') throw error;
-
-      if (data) {
-        const keywords = data.trigger_comment ? data.trigger_comment.split(',') : [];
-        setCommentConditions({
-          type: keywords.length > 0 ? 'keywords' : 'any',
-          keywords,
-          checkFollowStatus: data.check_follow_status
-        });
-        setCustomTemplate(data.dm_template || editingCampaign?.template || "");
-      }
-    } catch (error) {
-      console.error('Error loading automation rules:', error);
+    const { data } = await supabase.from('automation_rules').select('*').eq('campaign_id', campaignId).single();
+    if (data) {
+      const keywords = data.trigger_comment ? data.trigger_comment.split(',').filter(Boolean) : [];
+      setCommentConditions({ type: keywords.length > 0 ? 'keywords' : 'any', keywords, checkFollowStatus: data.check_follow_status });
+      setCustomTemplate(data.dm_template || editingCampaign?.template || "");
+      setStoryReplyText(data.reply_text || data.dm_template || "");
+      setStoryButtonUrl(data.button_url || "");
     }
   };
 
-  const handleTemplateSelect = (templateId: string, content: string) => {
-    setSelectedTemplate(templateId);
-    setCustomTemplate(content);
+  const isStory = campaignType === 'story';
+  const totalSteps = isStory ? 4 : 4;
+
+  const getStepLabel = (step: number) => {
+    if (isStory) {
+      return ['Type & Name', 'Story ID', 'Trigger Words', 'Reply Template'][step - 1];
+    }
+    return ['Type & Name', 'Select Post', 'Conditions', 'DM Template'][step - 1];
+  };
+
+  const canProceed = (step: number) => {
+    switch (step) {
+      case 2: return formData.name.trim() !== "";
+      case 3: return isStory ? (storyId.trim() !== "" && connectedAccountId !== "") : selectedPost !== null;
+      case 4: return isStory ? true : (commentConditions.type === 'any' || commentConditions.keywords.length > 0);
+      default: return true;
+    }
   };
 
   const handleSubmit = async () => {
-    // Validation
-    if (!formData.name.trim()) {
-      toast({
-        title: "Error",
-        description: "Please enter a campaign name",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    if (!selectedPost) {
-      toast({
-        title: "Error",
-        description: "Please select a post",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    if (commentConditions.type === 'keywords' && commentConditions.keywords.length === 0) {
-      toast({
-        title: "Error",
-        description: "Please add at least one keyword for monitoring",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    const template = selectedTemplate ? customTemplate : customTemplate;
-    if (!template.trim()) {
-      toast({
-        title: "Error",
-        description: "Please select or create a DM template",
-        variant: "destructive",
-      });
+    const template = isStory ? (storyReplyText || 'Thanks for replying!') : (customTemplate || selectedTemplate);
+    if (!isStory && !template.trim()) {
+      toast({ title: "Error", description: "Please provide a DM template", variant: "destructive" });
       return;
     }
 
     setLoading(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error('User not authenticated');
+      if (!user) throw new Error('Not authenticated');
+
+      const campaignData = {
+        name: formData.name,
+        platform: isStory ? 'instagram' : (selectedPost?.platform || 'instagram'),
+        post_url: isStory ? `story://${storyId}` : (selectedPost?.post_url || ''),
+        post_id: isStory ? storyId : (selectedPost?.post_id || ''),
+        template: isStory ? (storyReplyText || 'Thanks for replying!') : template,
+        campaign_type: campaignType,
+        connected_account_id: isStory ? connectedAccountId : (selectedPost?.connected_account_id || null),
+      };
 
       if (editingCampaign) {
-        // Update existing campaign
-        const { error: campaignError } = await supabase
-          .from('campaigns')
-          .update({
-            name: formData.name,
-            platform: selectedPost.platform,
-            post_url: selectedPost.post_url,
-            post_id: selectedPost.post_id,
-            template: template,
-            connected_account_id: selectedPost.connected_account_id,
-            updated_at: new Date().toISOString()
-          })
-          .eq('id', editingCampaign.id);
+        const { error } = await supabase.from('campaigns').update({ ...campaignData, updated_at: new Date().toISOString() }).eq('id', editingCampaign.id);
+        if (error) throw error;
 
-        if (campaignError) throw campaignError;
+        await supabase.from('automation_rules').update({
+          trigger_comment: commentConditions.type === 'any' ? '' : commentConditions.keywords.join(','),
+          dm_template: isStory ? (storyReplyText || 'Thanks for replying!') : template,
+          check_follow_status: commentConditions.checkFollowStatus,
+          button_url: isStory ? storyButtonUrl : null,
+          reply_text: isStory ? storyReplyText : null,
+          updated_at: new Date().toISOString()
+        }).eq('campaign_id', editingCampaign.id);
 
-        // Update automation rule
-        const { error: ruleError } = await supabase
-          .from('automation_rules')
-          .update({
-            trigger_comment: commentConditions.type === 'any' ? '' : commentConditions.keywords.join(','),
-            dm_template: template,
-            check_follow_status: commentConditions.checkFollowStatus,
-            updated_at: new Date().toISOString()
-          })
-          .eq('campaign_id', editingCampaign.id);
-
-        if (ruleError) throw ruleError;
-
-        toast({
-          title: "Success",
-          description: "Campaign updated successfully",
-        });
+        toast({ title: "Success", description: "Campaign updated" });
       } else {
-        // Create new campaign
-        const { data: campaign, error: campaignError } = await supabase
-          .from('campaigns')
-          .insert({
-            name: formData.name,
-            platform: selectedPost.platform,
-            post_url: selectedPost.post_url,
-            post_id: selectedPost.post_id,
-            template: template,
-            user_id: user.id,
-            connected_account_id: selectedPost.connected_account_id,
-            status: 'active'
-          })
-          .select()
-          .single();
+        const { data: campaign, error } = await supabase.from('campaigns')
+          .insert({ ...campaignData, user_id: user.id, status: 'active' }).select().single();
+        if (error) throw error;
 
-        if (campaignError) throw campaignError;
-
-        // Create automation rule
-        const { error: ruleError } = await supabase
-          .from('automation_rules')
-          .insert({
-            campaign_id: campaign.id,
-            trigger_comment: commentConditions.type === 'any' ? '' : commentConditions.keywords.join(','),
-            dm_template: template,
-            check_follow_status: commentConditions.checkFollowStatus,
-            is_active: true
-          });
-
-        if (ruleError) throw ruleError;
-
-        toast({
-          title: "Success",
-          description: "Campaign created successfully",
+        await supabase.from('automation_rules').insert({
+          campaign_id: campaign.id,
+          trigger_comment: commentConditions.type === 'any' ? '' : commentConditions.keywords.join(','),
+          dm_template: isStory ? (storyReplyText || 'Thanks for replying!') : template,
+          check_follow_status: commentConditions.checkFollowStatus,
+          is_active: true,
+          button_url: isStory ? storyButtonUrl : null,
+          reply_text: isStory ? storyReplyText : null,
         });
+
+        toast({ title: "Success", description: "Campaign created" });
       }
       
       onClose();
       onSuccess?.();
     } catch (error) {
       console.error('Error saving campaign:', error);
-      toast({
-        title: "Error",
-        description: `Failed to ${editingCampaign ? 'update' : 'create'} campaign`,
-        variant: "destructive",
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const canProceedToStep = (step: number) => {
-    switch (step) {
-      case 2:
-        return formData.name.trim() !== "";
-      case 3:
-        return selectedPost !== null;
-      case 4:
-        return commentConditions.type === 'any' || commentConditions.keywords.length > 0;
-      default:
-        return true;
-    }
+      toast({ title: "Error", description: `Failed to ${editingCampaign ? 'update' : 'create'} campaign`, variant: "destructive" });
+    } finally { setLoading(false); }
   };
 
   return (
     <div className="space-y-6">
       {/* Progress Steps */}
       <div className="flex items-center justify-between mb-6">
-        {[1, 2, 3, 4].map((step) => (
+        {Array.from({ length: totalSteps }, (_, i) => i + 1).map((step) => (
           <div key={step} className="flex items-center">
-            <div
-              className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium transition-colors ${
-                step <= currentStep
-                  ? 'bg-primary text-primary-foreground'
-                  : 'bg-muted text-muted-foreground'
-              }`}
-            >
-              {step}
-            </div>
-            {step < 4 && (
-              <div
-                className={`w-16 h-0.5 mx-2 transition-colors ${
-                  step < currentStep ? 'bg-primary' : 'bg-muted'
-                }`}
-              />
-            )}
+            <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium transition-colors ${
+              step <= currentStep ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
+            }`}>{step}</div>
+            {step < totalSteps && <div className={`w-12 h-0.5 mx-1 transition-colors ${step < currentStep ? 'bg-primary' : 'bg-muted'}`} />}
           </div>
         ))}
       </div>
 
-      {/* Step Content */}
+      {/* Step 1: Campaign Type & Name */}
       {currentStep === 1 && (
         <div className="space-y-4">
-          <div className="text-center mb-6">
-            <h3 className="text-lg font-semibold text-card-foreground">Campaign Details</h3>
-            <p className="text-sm text-muted-foreground">Give your campaign a name</p>
+          <div className="text-center mb-4">
+            <h3 className="text-lg font-semibold text-card-foreground">Campaign Type & Name</h3>
+            <p className="text-sm text-muted-foreground">Choose your campaign type and give it a name</p>
           </div>
           <div>
-            <label className="text-sm font-medium text-card-foreground">Campaign Name</label>
-            <Input 
-              placeholder="Enter campaign name..." 
-              className="mt-1"
-              value={formData.name}
-              onChange={(e) => setFormData({...formData, name: e.target.value})}
-            />
+            <Label className="text-sm font-medium text-card-foreground mb-2 block">Campaign Type</Label>
+            <RadioGroup value={campaignType} onValueChange={(v) => setCampaignType(v as any)} className="grid grid-cols-3 gap-3">
+              {[
+                { value: 'post', label: 'Post', desc: 'Comment on posts' },
+                { value: 'reel', label: 'Reel', desc: 'Comment on reels' },
+                { value: 'story', label: 'Story', desc: 'Story replies' },
+              ].map((opt) => (
+                <Label key={opt.value} htmlFor={opt.value}
+                  className={`flex flex-col items-center gap-1 p-4 rounded-lg border-2 cursor-pointer transition-all ${
+                    campaignType === opt.value ? 'border-primary bg-primary/5' : 'border-muted hover:border-primary/30'
+                  }`}>
+                  <RadioGroupItem value={opt.value} id={opt.value} className="sr-only" />
+                  {opt.value === 'story' ? <BookImage className="w-5 h-5" /> : opt.value === 'reel' ? <Instagram className="w-5 h-5" /> : <MessageSquare className="w-5 h-5" />}
+                  <span className="text-sm font-medium">{opt.label}</span>
+                  <span className="text-xs text-muted-foreground">{opt.desc}</span>
+                </Label>
+              ))}
+            </RadioGroup>
+          </div>
+          <div>
+            <Label className="text-sm font-medium text-card-foreground">Campaign Name</Label>
+            <Input placeholder="Enter campaign name..." className="mt-1" value={formData.name}
+              onChange={(e) => setFormData({ ...formData, name: e.target.value })} />
           </div>
         </div>
       )}
 
-      {currentStep === 2 && (
+      {/* Step 2: Post/Story Selection */}
+      {currentStep === 2 && !isStory && (
         <div className="space-y-4">
-          <div className="text-center mb-6">
+          <div className="text-center mb-4">
             <h3 className="text-lg font-semibold text-card-foreground">Select Post</h3>
             <p className="text-sm text-muted-foreground">Choose which post to monitor for comments</p>
           </div>
-          <PostSelector 
-            onPostSelect={setSelectedPost}
-            selectedPost={selectedPost}
-          />
+          <PostSelector onPostSelect={setSelectedPost} selectedPost={selectedPost} />
         </div>
       )}
 
+      {currentStep === 2 && isStory && (
+        <div className="space-y-4">
+          <div className="text-center mb-4">
+            <h3 className="text-lg font-semibold text-card-foreground">Story Details</h3>
+            <p className="text-sm text-muted-foreground">Enter the Story ID and select your Instagram account</p>
+          </div>
+          <Card className="p-6 space-y-4">
+            <div>
+              <Label className="text-sm font-medium text-card-foreground">Connected Instagram Account</Label>
+              <Select value={connectedAccountId} onValueChange={setConnectedAccountId}>
+                <SelectTrigger className="mt-1"><SelectValue placeholder="Select account" /></SelectTrigger>
+                <SelectContent>
+                  {accounts.filter(a => a.platform === 'instagram').map((a) => (
+                    <SelectItem key={a.id} value={a.id}>{a.account_name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label className="text-sm font-medium text-card-foreground">Story ID</Label>
+              <Input placeholder="e.g. 17991964721870592" className="mt-1" value={storyId}
+                onChange={(e) => setStoryId(e.target.value)} />
+              <p className="text-xs text-muted-foreground mt-1">
+                The Story ID from the webhook payload (reply_to.story.id)
+              </p>
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {/* Step 3: Conditions/Trigger */}
       {currentStep === 3 && (
         <div className="space-y-4">
-          <div className="text-center mb-6">
-            <h3 className="text-lg font-semibold text-card-foreground">Comment Conditions</h3>
-            <p className="text-sm text-muted-foreground">Define which comments should trigger your DM</p>
+          <div className="text-center mb-4">
+            <h3 className="text-lg font-semibold text-card-foreground">
+              {isStory ? 'Trigger Keywords' : 'Comment Conditions'}
+            </h3>
+            <p className="text-sm text-muted-foreground">
+              {isStory ? 'Define which story reply keywords should trigger your auto-reply' : 'Define which comments should trigger your DM'}
+            </p>
           </div>
-          <CommentConditions
-            conditions={commentConditions}
-            onChange={setCommentConditions}
-          />
+          <CommentConditions conditions={commentConditions} onChange={setCommentConditions} />
         </div>
       )}
 
-      {currentStep === 4 && (
+      {/* Step 4: Template */}
+      {currentStep === 4 && !isStory && (
         <div className="space-y-4">
-          <div className="text-center mb-6">
+          <div className="text-center mb-4">
             <h3 className="text-lg font-semibold text-card-foreground">DM Template</h3>
             <p className="text-sm text-muted-foreground">Choose or create the message to send</p>
           </div>
-          <DMTemplateManager
-            selectedTemplate={selectedTemplate}
-            onTemplateSelect={handleTemplateSelect}
-            customTemplate={customTemplate}
-            onCustomTemplateChange={setCustomTemplate}
-          />
+          <DMTemplateManager selectedTemplate={selectedTemplate}
+            onTemplateSelect={(id, content) => { setSelectedTemplate(id); setCustomTemplate(content); }}
+            customTemplate={customTemplate} onCustomTemplateChange={setCustomTemplate} />
+        </div>
+      )}
+
+      {currentStep === 4 && isStory && (
+        <div className="space-y-4">
+          <div className="text-center mb-4">
+            <h3 className="text-lg font-semibold text-card-foreground">Story Reply Template</h3>
+            <p className="text-sm text-muted-foreground">Configure the automated reply with optional button link</p>
+          </div>
+          <StoryTemplateForm replyText={storyReplyText} onReplyTextChange={setStoryReplyText}
+            buttonUrl={storyButtonUrl} onButtonUrlChange={setStoryButtonUrl} />
         </div>
       )}
 
       {/* Navigation */}
       <div className="flex gap-3 pt-6 border-t">
         {currentStep > 1 && (
-          <Button 
-            type="button" 
-            variant="outline" 
-            onClick={() => setCurrentStep(currentStep - 1)}
-            disabled={loading}
-          >
-            Previous
-          </Button>
+          <Button variant="outline" onClick={() => setCurrentStep(currentStep - 1)} disabled={loading}>Previous</Button>
         )}
-        
         <div className="flex-1" />
-        
-        {currentStep < 4 ? (
-          <Button 
-            type="button" 
-            variant="hero"
-            onClick={() => setCurrentStep(currentStep + 1)}
-            disabled={!canProceedToStep(currentStep + 1)}
-          >
-            Next
-          </Button>
+        {currentStep < totalSteps ? (
+          <Button variant="hero" onClick={() => setCurrentStep(currentStep + 1)} disabled={!canProceed(currentStep + 1)}>Next</Button>
         ) : (
-          <Button 
-            type="button" 
-            variant="hero"
-            onClick={handleSubmit}
-            disabled={loading}
-          >
-            {loading ? 
-              (editingCampaign ? "Updating..." : "Creating...") : 
-              (editingCampaign ? "Update Campaign" : "Create Campaign")
-            }
+          <Button variant="hero" onClick={handleSubmit} disabled={loading}>
+            {loading ? (editingCampaign ? "Updating..." : "Creating...") : (editingCampaign ? "Update Campaign" : "Create Campaign")}
           </Button>
         )}
-        
-        <Button type="button" variant="outline" onClick={onClose} disabled={loading}>
-          Cancel
-        </Button>
+        <Button variant="outline" onClick={onClose} disabled={loading}>Cancel</Button>
       </div>
     </div>
   );

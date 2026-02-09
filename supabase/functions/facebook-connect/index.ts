@@ -8,6 +8,7 @@ const corsHeaders = {
 interface FacebookUserResponse {
   id: string
   name: string
+  error?: { message: string }
   accounts?: {
     data: Array<{
       id: string
@@ -48,7 +49,7 @@ Deno.serve(async (req) => {
       }
       
       // If no userAccessToken provided, return the auth URL for OAuth flow
-      if (!requestBody.userAccessToken) {
+      if (!(requestBody as any).userAccessToken) {
         const redirectUri = encodeURIComponent(`${url.origin}/auth/facebook/callback`)
         const scope = 'pages_show_list,pages_read_engagement,pages_manage_posts,instagram_basic,instagram_manage_comments'
         
@@ -83,7 +84,7 @@ Deno.serve(async (req) => {
         throw new Error('Invalid authorization')
       }
 
-      const { userAccessToken } = requestBody
+      const { userAccessToken } = requestBody as any
 
       // Get user info and pages from Facebook Graph API
       const userResponse = await fetch(
@@ -185,7 +186,7 @@ Deno.serve(async (req) => {
     console.error('Error in facebook-connect:', error)
     return new Response(
       JSON.stringify({ 
-        error: error.message || 'Internal server error' 
+        error: (error as Error).message || 'Internal server error' 
       }),
       { 
         headers: { 
