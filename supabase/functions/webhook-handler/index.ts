@@ -75,11 +75,11 @@ Deno.serve(async (req) => {
       console.log('Webhook received:', JSON.stringify(body, null, 2));
 
       for (const entry of body.entry || []) {
+        // Handle comment-based webhooks (posts/reels)
         if (entry.changes) {
           for (const change of entry.changes) {
             if (change.field === 'comments') {
               const userId = await handleComment(supabaseService, change.value);
-              // Log for the campaign owner
               if (userId) {
                 await logApiCall(supabaseService, {
                   user_id: userId,
@@ -87,6 +87,26 @@ Deno.serve(async (req) => {
                   method: 'POST',
                   status_code: 200,
                   request_body: { field: 'comments', comment_id: change.value?.id },
+                  response_body: { status: 'processed' },
+                  duration_ms: Date.now() - startTime,
+                });
+              }
+            }
+          }
+        }
+
+        // Handle messaging-based webhooks (story replies)
+        if (entry.messaging) {
+          for (const messagingEvent of entry.messaging) {
+            if (messagingEvent.message?.reply_to?.story) {
+              const userId = await handleStoryReply(supabaseService, messagingEvent, entry.id);
+              if (userId) {
+                await logApiCall(supabaseService, {
+                  user_id: userId,
+                  function_name: 'webhook-handler',
+                  method: 'POST',
+                  status_code: 200,
+                  request_body: { type: 'story_reply', story_id: messagingEvent.message.reply_to.story.id },
                   response_body: { status: 'processed' },
                   duration_ms: Date.now() - startTime,
                 });
@@ -106,6 +126,190 @@ Deno.serve(async (req) => {
   }
 });
 
+// ── Story Reply Handler ──────────────────────────────────────────────
+
+async function handleStoryReply(supabaseService: any, messagingEvent: any, recipientIgId: string): Promise<string | null> {
+  try {
+    const storyId = messagingEvent.message.reply_to.story.id;
+    const senderId = messagingEvent.sender.id;
+    const messageText = messagingEvent.message.text || '';
+    const messageId = messagingEvent.message.mid;
+
+    console.log(`Processing story reply - story_id: ${storyId}, sender: ${senderId}, text: "${messageText}"`);
+
+    // Find active story campaigns matching this story ID
+    const { data: campaigns, error: campaignError } = await supabaseService
+      .from('campaigns')
+      .select(`*, automation_rules (*)`)
+      .eq('post_id', storyId)
+      .eq('campaign_type', 'story')
+      .eq('status', 'active');
+
+    if (campaignError) {
+      console.error('Error fetching story campaigns:', campaignError);
+      return null;
+    }
+
+    console.log(`Found ${campaigns?.length || 0} active story campaigns for story ${storyId}`);
+    let campaignUserId: string | null = null;
+
+    for (const campaign of campaigns || []) {
+      campaignUserId = campaign.user_id;
+
+      // Skip if the sender is the account owner
+      const { data: accountOwner } = await supabaseService
+        .from('connected_accounts')
+        .select('account_id')
+        .eq('user_id', campaign.user_id)
+        .eq('platform', 'instagram')
+        .eq('is_active', true)
+        .single();
+
+      if (accountOwner && senderId === accountOwner.account_id) {
+        console.log(`Skipping story reply from account owner (${senderId})`);
+        continue;
+      }
+
+      let dmSent = false;
+      let triggeredRule = null;
+
+      for (const rule of campaign.automation_rules || []) {
+        if (!rule.is_active) continue;
+
+        // Check trigger words
+        const triggerWords = rule.trigger_comment.toLowerCase().split(',').map((w: string) => w.trim()).filter(Boolean);
+        const replyText = messageText.toLowerCase();
+        // If trigger is empty, match any reply; otherwise check keywords
+        const isTriggered = triggerWords.length === 0 || triggerWords.some((w: string) => replyText.includes(w));
+
+        if (isTriggered) {
+          console.log(`Story reply triggered rule: ${rule.trigger_comment || '(any)'}`);
+          triggeredRule = rule;
+
+          if (rule.check_follow_status) {
+            const isFollowing = await checkFollowerStatus(supabaseService, 'instagram', senderId, campaign.user_id);
+            if (!isFollowing) continue;
+          }
+
+          // Send button template DM for story campaigns
+          const sent = await sendStoryReplyDM(supabaseService, campaign, senderId, rule, messageText, messageId, storyId);
+          if (sent) {
+            dmSent = true;
+            break;
+          }
+        }
+      }
+
+      if (triggeredRule) {
+        await supabaseService.from('events').insert({
+          campaign_id: campaign.id,
+          comment_id: messageId,
+          post_id: storyId,
+          commenter_id: senderId,
+          commenter_name: senderId,
+          comment_text: messageText,
+          processed: dmSent,
+          created_at: new Date().toISOString()
+        });
+      }
+    }
+
+    return campaignUserId;
+  } catch (error) {
+    console.error('Error handling story reply:', error);
+    return null;
+  }
+}
+
+async function sendStoryReplyDM(
+  supabaseService: any, campaign: any, senderId: string,
+  rule: any, messageText: string, messageId: string, storyId: string
+): Promise<boolean> {
+  try {
+    const { data: account, error: accountError } = await supabaseService
+      .from('connected_accounts')
+      .select('*')
+      .eq('user_id', campaign.user_id)
+      .eq('platform', 'instagram')
+      .eq('is_active', true)
+      .single();
+
+    if (accountError || !account?.account_id) return false;
+
+    const pageAppToken = Deno.env.get('page_app_token');
+    if (!pageAppToken) return false;
+
+    // Personalize text
+    let replyTextContent = (rule.reply_text || rule.dm_template || 'Thanks for replying to my story!')
+      .replace(/\{\{username\}\}/g, senderId)
+      .replace(/\{\{comment_text\}\}/g, messageText);
+
+    const buttonUrl = rule.button_url || '';
+
+    // Build message payload
+    let messagePayload: any;
+    if (buttonUrl) {
+      // Button template with link
+      messagePayload = {
+        recipient: { id: senderId },
+        message: {
+          attachment: {
+            type: 'template',
+            payload: {
+              template_type: 'button',
+              text: replyTextContent,
+              buttons: [
+                {
+                  type: 'web_url',
+                  url: buttonUrl,
+                  title: 'Open Link'
+                }
+              ]
+            }
+          }
+        }
+      };
+    } else {
+      // Plain text message
+      messagePayload = {
+        recipient: { id: senderId },
+        message: { text: replyTextContent }
+      };
+    }
+
+    const messageUrl = `https://graph.facebook.com/v21.0/me/messages`;
+    const response = await fetch(messageUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${pageAppToken}` },
+      body: JSON.stringify(messagePayload)
+    });
+
+    const result = await response.json();
+
+    if (response.ok) {
+      console.log(`Story DM sent successfully to ${senderId}`);
+      await supabaseService.from('messages').insert({
+        campaign_id: campaign.id,
+        recipient_id: senderId,
+        recipient_name: senderId,
+        message_text: replyTextContent,
+        comment_id: messageId,
+        comment_text: messageText,
+        status: 'sent'
+      });
+      return true;
+    } else {
+      console.error('Failed to send story DM:', result);
+      return false;
+    }
+  } catch (error) {
+    console.error('Error sending story DM:', error);
+    return false;
+  }
+}
+
+// ── Comment Handler (Posts/Reels) ────────────────────────────────────
+
 async function handleComment(supabaseService: any, commentData: any): Promise<string | null> {
   try {
     console.log('Processing comment:', commentData);
@@ -122,12 +326,12 @@ async function handleComment(supabaseService: any, commentData: any): Promise<st
       return null;
     }
 
-    // Find campaigns that match this post
     const { data: campaigns, error: campaignError } = await supabaseService
       .from('campaigns')
       .select(`*, automation_rules (*)`)
       .eq('post_id', post_id)
-      .eq('status', 'active');
+      .eq('status', 'active')
+      .in('campaign_type', ['post', 'reel']);
 
     if (campaignError) {
       console.error('Error fetching campaigns:', campaignError);
@@ -215,6 +419,8 @@ async function handleComment(supabaseService: any, commentData: any): Promise<st
     return null;
   }
 }
+
+// ── Shared Helpers ───────────────────────────────────────────────────
 
 async function checkFollowerStatus(supabaseService: any, platform: string, userId: string, campaignUserId: string) {
   try {

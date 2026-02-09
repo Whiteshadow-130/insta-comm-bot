@@ -8,6 +8,7 @@ const corsHeaders = {
 interface FacebookUserResponse {
   id: string
   name: string
+  error?: { message: string }
   accounts?: {
     data: Array<{
       id: string
@@ -180,7 +181,7 @@ Deno.serve(async (req) => {
     console.error('Error in user-facebook-connect:', error)
     return new Response(
       JSON.stringify({ 
-        error: error.message || 'Internal server error' 
+        error: (error as Error).message || 'Internal server error' 
       }),
       { 
         headers: { 

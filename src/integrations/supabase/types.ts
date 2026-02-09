@@ -58,6 +58,7 @@ export type Database = {
       }
       automation_rules: {
         Row: {
+          button_url: string | null
           campaign_id: string
           check_follow_status: boolean
           created_at: string
@@ -65,10 +66,12 @@ export type Database = {
           id: string
           is_active: boolean
           reply_template: string | null
+          reply_text: string | null
           trigger_comment: string
           updated_at: string
         }
         Insert: {
+          button_url?: string | null
           campaign_id: string
           check_follow_status?: boolean
           created_at?: string
@@ -76,10 +79,12 @@ export type Database = {
           id?: string
           is_active?: boolean
           reply_template?: string | null
+          reply_text?: string | null
           trigger_comment: string
           updated_at?: string
         }
         Update: {
+          button_url?: string | null
           campaign_id?: string
           check_follow_status?: boolean
           created_at?: string
@@ -87,6 +92,7 @@ export type Database = {
           id?: string
           is_active?: boolean
           reply_template?: string | null
+          reply_text?: string | null
           trigger_comment?: string
           updated_at?: string
         }
@@ -102,6 +108,7 @@ export type Database = {
       }
       campaigns: {
         Row: {
+          campaign_type: string
           connected_account_id: string | null
           created_at: string
           id: string
@@ -115,6 +122,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          campaign_type?: string
           connected_account_id?: string | null
           created_at?: string
           id?: string
@@ -128,6 +136,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          campaign_type?: string
           connected_account_id?: string | null
           created_at?: string
           id?: string

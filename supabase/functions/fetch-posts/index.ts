@@ -93,7 +93,7 @@ Deno.serve(async (req) => {
             method: 'CRON',
             status_code: 500,
             request_body: { account_id: account.id, cron: true },
-            error_message: e.message,
+            error_message: (e as Error).message,
             duration_ms: Date.now() - startTime,
           });
         }
@@ -150,7 +150,7 @@ Deno.serve(async (req) => {
   } catch (error) {
     console.error('Error in fetch-posts:', error)
     return new Response(
-      JSON.stringify({ error: error.message || 'Internal server error' }),
+      JSON.stringify({ error: (error as Error).message || 'Internal server error' }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 500 }
     )
   }
