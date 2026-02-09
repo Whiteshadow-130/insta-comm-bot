@@ -277,7 +277,7 @@ async function sendStoryReplyDM(
       };
     }
 
-    const messageUrl = `https://graph.facebook.com/v21.0/me/messages`;
+    const messageUrl = `https://graph.instagram.com/v21.0/me/messages`;
     const response = await fetch(messageUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${pageAppToken}` },
