@@ -75,7 +75,19 @@ Deno.serve(async (req) => {
 
     if (req.method === 'POST') {
       const body = await req.json()
-      const { name, platform, post_url, post_id, template, connected_account_id } = body
+      const { 
+        name, 
+        platform, 
+        post_url, 
+        post_id, 
+        template, 
+        connected_account_id,
+        trigger_comment,
+        check_follow_status,
+        dm_template,
+        reply_text,        // ADDED
+        button_url         // ADDED
+      } = body
 
       // Validate required fields
       if (!name || !platform || !post_url || !post_id || !template) {
@@ -170,6 +182,57 @@ Deno.serve(async (req) => {
             headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
           }
         )
+      }
+
+      // Create automation rule if trigger_comment and dm_template are provided
+      if (trigger_comment && dm_template) {
+        const automationRuleData: any = {
+          campaign_id: campaign.id,
+          trigger_comment,
+          dm_template,
+          check_follow_status: check_follow_status !== undefined ? check_follow_status : false,
+          is_active: true
+        }
+
+        // Add optional fields if provided
+        if (reply_text) {
+          automationRuleData.reply_text = reply_text
+        }
+        if (button_url) {
+          automationRuleData.button_url = button_url
+        }
+
+        const { error: ruleError } = await supabase
+          .from('automation_rules')
+          .insert(automationRuleData)  // CHANGED: Now using the dynamic object
+
+        if (ruleError) {
+          console.error('Automation rule creation error:', ruleError)
+          // Note: Campaign was created, but automation rule failed
+          // You might want to delete the campaign here or handle this differently
+          const errorResp = { 
+            error: 'Campaign created but automation rule failed', 
+            details: ruleError.message,
+            campaign_id: campaign.id
+          }
+          await logApiCall(supabaseService, {
+            user_id: user.id,
+            function_name: 'create-campaign',
+            method: 'POST',
+            status_code: 500,
+            request_body: body,
+            response_body: errorResp,
+            error_message: `Automation rule error: ${ruleError.message}`,
+            duration_ms: Date.now() - startTime,
+          });
+          return new Response(
+            JSON.stringify(errorResp),
+            { 
+              status: 500, 
+              headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
+            }
+          )
+        }
       }
 
       const successResp = { 
