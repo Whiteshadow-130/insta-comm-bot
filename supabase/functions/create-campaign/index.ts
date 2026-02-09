@@ -82,11 +82,12 @@ Deno.serve(async (req) => {
         post_id, 
         template, 
         connected_account_id,
+        campaign_type,     // ADDED
         trigger_comment,
         check_follow_status,
         dm_template,
-        reply_text,        // ADDED
-        button_url         // ADDED
+        reply_text,
+        button_url
       } = body
 
       // Validate required fields
@@ -157,7 +158,8 @@ Deno.serve(async (req) => {
           template,
           connected_account_id,
           user_id: user.id,
-          status: 'active'
+          status: 'active',
+          campaign_type: campaign_type || 'post'  // ADDED: Use provided value or default to 'post'
         })
         .select()
         .single()
@@ -204,7 +206,7 @@ Deno.serve(async (req) => {
 
         const { error: ruleError } = await supabase
           .from('automation_rules')
-          .insert(automationRuleData)  // CHANGED: Now using the dynamic object
+          .insert(automationRuleData)
 
         if (ruleError) {
           console.error('Automation rule creation error:', ruleError)
