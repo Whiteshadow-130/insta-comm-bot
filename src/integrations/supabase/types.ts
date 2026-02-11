@@ -159,6 +159,42 @@ export type Database = {
           },
         ]
       }
+      comments: {
+        Row: {
+          comment_text: string
+          comment_timestamp: string | null
+          created_at: string
+          id: string
+          instagram_comment_id: string
+          post_id: string
+          updated_at: string
+          user_id: string
+          username: string
+        }
+        Insert: {
+          comment_text: string
+          comment_timestamp?: string | null
+          created_at?: string
+          id?: string
+          instagram_comment_id: string
+          post_id: string
+          updated_at?: string
+          user_id: string
+          username: string
+        }
+        Update: {
+          comment_text?: string
+          comment_timestamp?: string | null
+          created_at?: string
+          id?: string
+          instagram_comment_id?: string
+          post_id?: string
+          updated_at?: string
+          user_id?: string
+          username?: string
+        }
+        Relationships: []
+      }
       connected_accounts: {
         Row: {
           access_token: string

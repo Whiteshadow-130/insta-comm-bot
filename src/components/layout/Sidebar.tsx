@@ -27,6 +27,7 @@ const Sidebar = () => {
   const menuItems = [
     { id: "dashboard", label: "Dashboard", icon: Home, path: "/dashboard" },
     { id: "campaigns", label: "Campaigns", icon: MessageSquare, badge: "3", path: "/campaigns" },
+    { id: "posts", label: "Posts & Comments", icon: Instagram, path: "/posts" },
     { id: "analytics", label: "Analytics", icon: BarChart3, path: "/analytics" },
     { id: "accounts", label: "Accounts", icon: Users, path: "/accounts" },
     { id: "api-docs", label: "API Docs", icon: BookOpen, path: "/api-docs" },

@@ -68,3 +68,9 @@ verify_jwt = true
 
 [functions.create-campaign]
 verify_jwt = true
+
+[functions.fetch-comments]
+verify_jwt = true
+
+[functions.send-auto-dm]
+verify_jwt = true
