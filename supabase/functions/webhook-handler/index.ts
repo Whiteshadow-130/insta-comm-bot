@@ -86,8 +86,8 @@ Deno.serve(async (req) => {
                   function_name: 'webhook-handler',
                   method: 'POST',
                   status_code: 200,
-                  request_body: { field: 'comments', comment_id: change.value?.id },
-                  response_body: { status: 'processed' },
+                  request_body: body,
+                  response_body: { status: 'processed', entry_id: entry.id, change_field: change.field, comment_data: change.value },
                   duration_ms: Date.now() - startTime,
                 });
               }
@@ -106,8 +106,8 @@ Deno.serve(async (req) => {
                   function_name: 'webhook-handler',
                   method: 'POST',
                   status_code: 200,
-                  request_body: { type: 'story_reply', story_id: messagingEvent.message.reply_to.story.id },
-                  response_body: { status: 'processed' },
+                  request_body: body,
+                  response_body: { status: 'processed', entry_id: entry.id, story_id: messagingEvent.message.reply_to.story.id, sender: messagingEvent.sender, message: messagingEvent.message },
                   duration_ms: Date.now() - startTime,
                 });
               }
@@ -287,7 +287,7 @@ async function sendStoryReplyDM(
     const result = await response.json();
 
     if (response.ok) {
-      console.log(`Story DM sent successfully to ${senderId}`);
+      console.log(`Story DM sent successfully to ${senderId}`, result);
       await supabaseService.from('messages').insert({
         campaign_id: campaign.id,
         recipient_id: senderId,
@@ -300,6 +300,17 @@ async function sendStoryReplyDM(
       return true;
     } else {
       console.error('Failed to send story DM:', result);
+      // Log the full error response for debugging
+      await logApiCall(supabaseService, {
+        user_id: campaign.user_id,
+        function_name: 'webhook-handler',
+        method: 'POST',
+        status_code: response.status,
+        request_body: { action: 'sendStoryReplyDM', payload: messagePayload, url: messageUrl },
+        response_body: result,
+        error_message: `Story DM failed: ${JSON.stringify(result)}`,
+        duration_ms: 0,
+      });
       return false;
     }
   } catch (error) {
@@ -509,6 +520,17 @@ async function sendDirectMessage(supabaseService: any, campaign: any, recipient:
       return true;
     } else {
       console.error('Failed to send DM:', result);
+      // Log the full error response for debugging
+      await logApiCall(supabaseService, {
+        user_id: campaign.user_id,
+        function_name: 'webhook-handler',
+        method: 'POST',
+        status_code: response.status,
+        request_body: { action: 'sendDirectMessage', payload: messagePayload, url: messageUrl },
+        response_body: result,
+        error_message: `DM failed: ${JSON.stringify(result)}`,
+        duration_ms: 0,
+      });
       return false;
     }
   } catch (error) {
