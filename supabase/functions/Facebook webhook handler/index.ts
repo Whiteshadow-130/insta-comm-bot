@@ -39,22 +39,16 @@ Deno.serve(async (req) => {
 
   const startTime = Date.now();
 
+  const supabaseService = createClient(
+    Deno.env.get('SUPABASE_URL') ?? '',
+    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+  );
+
   try {
-    const supabase = createClient(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_ANON_KEY') ?? '',
-      { auth: { persistSession: false, autoRefreshToken: false } }
-    );
+    const url = new URL(req.url);
 
-    const supabaseService = createClient(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
-      { auth: { persistSession: false, autoRefreshToken: false } }
-    );
-
-    // Handle webhook verification for Facebook
+    // Handle webhook verification for Facebook (GET, no auth required)
     if (req.method === 'GET') {
-      const url = new URL(req.url);
       const mode = url.searchParams.get('hub.mode');
       const token = url.searchParams.get('hub.verify_token');
       const challenge = url.searchParams.get('hub.challenge');
@@ -74,14 +68,11 @@ Deno.serve(async (req) => {
       const body = await req.json();
       console.log('Facebook webhook received:', JSON.stringify(body, null, 2));
 
-      // Facebook sends events in the "entry" array
       for (const entry of body.entry || []) {
         const pageId = entry.id;
 
-        // Handle feed changes (comments on posts/reels)
         if (entry.changes) {
           for (const change of entry.changes) {
-            // Facebook comment events
             if (change.field === 'feed' && change.value?.item === 'comment') {
               const userId = await handleFacebookComment(supabaseService, change.value, pageId);
               if (userId) {
@@ -104,6 +95,7 @@ Deno.serve(async (req) => {
     }
 
     return new Response('Method not allowed', { status: 405 });
+
   } catch (error) {
     console.error('Error in Facebook webhook-handler:', error);
     return new Response('Internal server error', { status: 500 });
@@ -125,13 +117,13 @@ async function handleFacebookComment(
     const senderId = commentData.sender_id || commentData.from?.id;
     const senderName = commentData.sender_name || commentData.from?.name;
     const message = commentData.message;
-    const parentId = commentData.parent_id; // For reply comments
+    const parentId = commentData.parent_id;
 
     console.log(`Mapped data - post_id: ${postId}, comment_id: ${commentId}, message: "${message}", sender: ${senderId}`);
 
-    // Skip if this is a reply to another comment (optional - remove if you want to process replies too)
-    if (parentId) {
-      console.log('Skipping reply comment');
+    // Skip replies to other comments (only handle top-level comments)
+    if (parentId && parentId !== postId) {
+      console.log('Skipping reply to another comment (not top-level)');
       return null;
     }
 
@@ -155,6 +147,15 @@ async function handleFacebookComment(
     }
 
     console.log(`Found ${campaigns?.length || 0} active campaigns for Facebook post ${postId}`);
+
+    if (!campaigns || campaigns.length === 0) {
+      console.log(`⚠️ No campaigns found! Looking for:`);
+      console.log(`  - post_id: "${postId}"`);
+      console.log(`  - platform: "facebook"`);
+      console.log(`  - status: "active"`);
+      console.log(`  - campaign_type: "post" or "reel"`);
+    }
+
     let campaignUserId: string | null = null;
 
     for (const campaign of campaigns || []) {
@@ -182,7 +183,6 @@ async function handleFacebookComment(
       }
 
       let dmSent = false;
-      let replyTemplate = null;
       let triggeredRule = null;
 
       // Check automation rules
@@ -196,19 +196,18 @@ async function handleFacebookComment(
         if (isTriggered) {
           console.log(`Facebook comment triggered automation rule: ${rule.trigger_comment}`);
           triggeredRule = rule;
-          replyTemplate = rule.reply_template;
 
           // Check follow status if required
           if (rule.check_follow_status) {
             const isFollowing = await checkFacebookFollowerStatus(supabaseService, senderId, campaign.user_id);
             if (!isFollowing) {
-              console.log('User is not following, skipping DM');
+              console.log('User is not following, skipping');
               continue;
             }
           }
 
-          // Send DM via Facebook Messenger
-          const dmSentSuccessfully = await sendFacebookDirectMessage(
+          // Step 1: Try to send DM first
+          const dmResult = await sendFacebookDirectMessage(
             supabaseService,
             campaign,
             senderId,
@@ -219,17 +218,50 @@ async function handleFacebookComment(
             postId
           );
 
-          if (dmSentSuccessfully) {
+          if (dmResult.sent) {
+            // ✅ DM sent — also send a comment reply notifying them to check DMs
             dmSent = true;
-            
-            // Send reply comment (optional)
-            const finalReplyTemplate = replyTemplate && replyTemplate.trim() !== '' 
-              ? replyTemplate 
+            const replyText = rule.reply_template?.trim()
+              ? rule.reply_template
               : "Check your messages! 📩";
-            
-            await sendFacebookReplyComment(supabaseService, campaign, commentId, finalReplyTemplate);
-            break;
+
+            await sendFacebookReplyComment(
+              supabaseService,
+              campaign,
+              commentId,
+              replyText,
+              senderId,
+              senderName
+            );
+            console.log(`✅ DM sent + comment reply posted for comment ${commentId}`);
+
+          } else if (dmResult.fallbackToComment) {
+            // ⚠️ DM failed (outside 24hr window) — send full message as @mention comment reply
+            dmSent = false;
+            console.log(`⚠️ DM unavailable for ${senderId}, falling back to @mention comment reply`);
+
+            // Use reply_template if set, otherwise use the dm_template content as the reply
+            const fallbackReply = rule.reply_template?.trim()
+              ? rule.reply_template
+              : rule.dm_template;
+
+            await sendFacebookReplyComment(
+              supabaseService,
+              campaign,
+              commentId,
+              fallbackReply,
+              senderId,
+              senderName
+            );
+            console.log(`✅ @mention comment reply posted as DM fallback for comment ${commentId}`);
+
+          } else {
+            // ❌ DM failed for another reason (token expired, etc.)
+            dmSent = false;
+            console.log(`❌ DM failed for ${senderId} (non-recoverable error)`);
           }
+
+          break;
         }
       }
 
@@ -275,16 +307,15 @@ async function checkFacebookFollowerStatus(
       .eq('is_active', true)
       .single();
 
-    if (error || !account) return true; // Default to true if we can't check
+    if (error || !account) return true;
 
-    // Check if user likes the page (Facebook's version of following)
     try {
       const response = await fetch(
         `https://graph.facebook.com/v18.0/${userId}/likes/${account.page_id}?access_token=${account.access_token}`
       );
       return response.status === 200;
     } catch {
-      return true; // Default to true on error
+      return true;
     }
   } catch {
     return true;
@@ -300,9 +331,8 @@ async function sendFacebookDirectMessage(
   commentId: string,
   commentText: string,
   postId: string
-): Promise<boolean> {
+): Promise<{ sent: boolean; fallbackToComment: boolean }> {
   try {
-    // Get the connected Facebook account
     const { data: account, error: accountError } = await supabaseService
       .from('connected_accounts')
       .select('*')
@@ -313,45 +343,36 @@ async function sendFacebookDirectMessage(
 
     if (accountError || !account || !account.page_id) {
       console.error('Error fetching Facebook account:', accountError);
-      return false;
+      return { sent: false, fallbackToComment: true };
     }
 
     const pageAccessToken = account.access_token;
     if (!pageAccessToken) {
       console.error('No page access token found');
-      return false;
+      return { sent: false, fallbackToComment: true };
     }
 
-    // Get account name for personalization if needed
     let accountName = '';
     if (template.includes('{{account_name}}')) {
       accountName = account.account_name || account.page_name || '';
     }
 
-    // Personalize the message
     const personalizedMessage = template
       .replace(/\{\{username\}\}/g, recipientName || '')
       .replace(/\{\{comment_text\}\}/g, commentText || '')
       .replace(/\{\{account_name\}\}/g, accountName);
 
-    // Facebook Messenger Send API endpoint
     const messageUrl = `https://graph.facebook.com/v18.0/${account.page_id}/messages`;
-    
-    const messagePayload = {
-      recipient: { id: recipientId },
-      message: { text: personalizedMessage },
-      messaging_type: 'RESPONSE' // This is important for responding to user actions
-    };
 
     console.log('Sending Facebook DM to:', recipientId);
 
     const response = await fetch(messageUrl, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        ...messagePayload,
+        recipient: { id: recipientId },
+        message: { text: personalizedMessage },
+        messaging_type: 'RESPONSE',
         access_token: pageAccessToken
       })
     });
@@ -360,8 +381,7 @@ async function sendFacebookDirectMessage(
 
     if (response.ok && result.message_id) {
       console.log(`Facebook DM sent successfully to ${recipientId}, message_id: ${result.message_id}`);
-      
-      // Log the message in database
+
       await supabaseService.from('messages').insert({
         campaign_id: campaign.id,
         recipient_id: recipientId,
@@ -373,25 +393,39 @@ async function sendFacebookDirectMessage(
         created_at: new Date().toISOString()
       });
 
-      return true;
+      return { sent: true, fallbackToComment: false };
+
     } else {
+      const errorCode = result.error?.code;
+      const errorSubcode = result.error?.error_subcode;
+
       console.error('Failed to send Facebook DM:', result);
-      
-      // Log the error
-      if (result.error) {
-        console.error('Facebook API Error:', {
-          message: result.error.message,
-          type: result.error.type,
-          code: result.error.code,
-          error_subcode: result.error.error_subcode
-        });
+
+      // Error 551 / subcode 1545041 = user outside 24hr messaging window
+      // Trigger fallback to @mention comment reply
+      if (errorCode === 551 || errorSubcode === 1545041) {
+        console.log(`User ${recipientId} is outside the 24hr messaging window. Falling back to @mention comment reply.`);
+        return { sent: false, fallbackToComment: true };
       }
-      
-      return false;
+
+      // Error 190 = access token expired
+      if (errorCode === 190) {
+        console.error('Page access token expired. Re-authentication required.');
+        return { sent: false, fallbackToComment: false };
+      }
+
+      console.error('Facebook API Error:', {
+        message: result.error?.message,
+        type: result.error?.type,
+        code: errorCode,
+        error_subcode: errorSubcode,
+      });
+
+      return { sent: false, fallbackToComment: false };
     }
   } catch (error) {
     console.error('Error sending Facebook DM:', error);
-    return false;
+    return { sent: false, fallbackToComment: true };
   }
 }
 
@@ -399,7 +433,9 @@ async function sendFacebookReplyComment(
   supabaseService: any,
   campaign: any,
   commentId: string,
-  replyTemplate: string
+  replyTemplate: string,
+  mentionUserId?: string,   // Facebook user ID to @mention
+  mentionUserName?: string  // fallback display name
 ): Promise<boolean> {
   try {
     const { data: account, error: accountError } = await supabaseService
@@ -415,16 +451,21 @@ async function sendFacebookReplyComment(
       return false;
     }
 
-    // Facebook Graph API endpoint for comment replies
+    // Build message with @mention prefix if userId provided
+    // Facebook @mention format: @[USER_ID]
+    const message = mentionUserId
+      ? `@[${mentionUserId}] ${replyTemplate}`
+      : replyTemplate;
+
     const replyUrl = `https://graph.facebook.com/v18.0/${commentId}/comments`;
-    
+
+    console.log(`Sending comment reply to ${commentId}${mentionUserId ? ` with @mention for ${mentionUserId}` : ''}`);
+
     const response = await fetch(replyUrl, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        message: replyTemplate,
+        message,
         access_token: account.access_token
       })
     });
@@ -432,12 +473,37 @@ async function sendFacebookReplyComment(
     const result = await response.json();
 
     if (response.ok && result.id) {
-      console.log(`Facebook reply comment sent successfully to comment ${commentId}`);
+      console.log(`✅ Comment reply sent successfully to comment ${commentId}`);
       return true;
-    } else {
-      console.error('Failed to send Facebook reply:', result);
+    }
+
+    // If @mention caused the failure, retry without it
+    if (mentionUserId && result.error) {
+      console.warn(`@mention reply failed (${result.error.message}), retrying without mention...`);
+
+      const fallbackResponse = await fetch(replyUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: replyTemplate,
+          access_token: account.access_token
+        })
+      });
+
+      const fallbackResult = await fallbackResponse.json();
+
+      if (fallbackResponse.ok && fallbackResult.id) {
+        console.log(`✅ Comment reply sent (without @mention) to comment ${commentId}`);
+        return true;
+      }
+
+      console.error('Fallback comment reply also failed:', fallbackResult);
       return false;
     }
+
+    console.error('Failed to send Facebook reply:', result);
+    return false;
+
   } catch (error) {
     console.error('Error sending Facebook reply comment:', error);
     return false;
