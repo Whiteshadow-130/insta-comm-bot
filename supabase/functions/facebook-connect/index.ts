@@ -19,7 +19,7 @@ interface FacebookUserResponse {
   }
 }
 
-Deno.serve(async (req) => {
+Deno.serve(async (req): Promise<Response> => {
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders })
@@ -102,9 +102,7 @@ Deno.serve(async (req) => {
       const connectedAccounts = []
 
       for (const page of pagesData.data || []) {
-        // Check if this is a valid page/account
         if (page.access_token) {
-          // Insert or update connected account
           const { data, error } = await supabase
             .from('connected_accounts')
             .upsert({
@@ -141,7 +139,6 @@ Deno.serve(async (req) => {
             )
             const igAccountData = await igAccountResponse.json()
 
-            // Store Instagram account
             const { data, error } = await supabase
               .from('connected_accounts')
               .upsert({
@@ -182,6 +179,10 @@ Deno.serve(async (req) => {
       )
     }
 
+    return new Response(
+      JSON.stringify({ error: 'Method not allowed' }),
+      { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 405 }
+    )
   } catch (error) {
     console.error('Error in facebook-connect:', error)
     return new Response(
