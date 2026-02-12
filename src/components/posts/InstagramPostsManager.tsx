@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import {
-  RefreshCw, ExternalLink, Calendar, MessageSquare, Send, ArrowLeft, Image as ImageIcon, User
+  RefreshCw, ExternalLink, Calendar, MessageSquare, Send, ArrowLeft, Image as ImageIcon, User, Search
 } from "lucide-react";
 
 interface SocialPost {
@@ -42,6 +42,7 @@ const InstagramPostsManager = () => {
   const [accounts, setAccounts] = useState<ConnectedAccount[]>([]);
   const [selectedAccount, setSelectedAccount] = useState("");
   const [posts, setPosts] = useState<SocialPost[]>([]);
+  const [searchQuery, setSearchQuery] = useState("");
   const [selectedPost, setSelectedPost] = useState<SocialPost | null>(null);
   const [comments, setComments] = useState<Comment[]>([]);
   const [loadingPosts, setLoadingPosts] = useState(false);
@@ -319,6 +320,19 @@ const InstagramPostsManager = () => {
         )}
       </div>
 
+      {/* Search */}
+      {selectedAccount && posts.length > 0 && (
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <Input
+            placeholder="Search by post ID, URL, or caption..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-9"
+          />
+        </div>
+      )}
+
       {/* Posts grid */}
       {!selectedAccount ? (
         <Card className="p-8 text-center">
@@ -332,9 +346,24 @@ const InstagramPostsManager = () => {
           <ImageIcon className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
           <p className="text-muted-foreground">No posts found. Click "Sync Posts" to fetch from Instagram.</p>
         </Card>
-      ) : (
+      ) : (() => {
+        const q = searchQuery.toLowerCase();
+        const filtered = q
+          ? posts.filter(p =>
+              p.post_id.toLowerCase().includes(q) ||
+              p.post_url.toLowerCase().includes(q) ||
+              (p.post_content || "").toLowerCase().includes(q) ||
+              p.platform.toLowerCase().includes(q)
+            )
+          : posts;
+        return filtered.length === 0 ? (
+          <Card className="p-8 text-center">
+            <Search className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
+            <p className="text-muted-foreground">No posts match "{searchQuery}"</p>
+          </Card>
+        ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {posts.map((post) => (
+          {filtered.map((post) => (
             <Card
               key={post.id}
               className="cursor-pointer transition-all duration-200 hover:shadow-md hover:ring-1 hover:ring-primary/20 overflow-hidden"
@@ -351,6 +380,7 @@ const InstagramPostsManager = () => {
                 <p className="text-sm text-card-foreground line-clamp-2">
                   {post.post_content || "No caption"}
                 </p>
+                <p className="text-xs text-muted-foreground mt-1 truncate">ID: {post.post_id}</p>
                 <div className="flex items-center gap-2 mt-2">
                   <Calendar className="w-3 h-3 text-muted-foreground" />
                   <span className="text-xs text-muted-foreground">
@@ -362,7 +392,8 @@ const InstagramPostsManager = () => {
             </Card>
           ))}
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 };
