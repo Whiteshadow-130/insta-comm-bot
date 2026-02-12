@@ -74,3 +74,6 @@ verify_jwt = true
 
 [functions.send-auto-dm]
 verify_jwt = true
+
+[functions.facebook-webhook-handler]
+verify_jwt = false
