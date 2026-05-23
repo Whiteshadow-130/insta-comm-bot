@@ -46,25 +46,55 @@ Deno.serve(async (req): Promise<Response> => {
       });
     }
 
-    // Fetch comments from Instagram Graph API
+    // Debug helpers
+    const tokenPreview = `${accessToken.substring(0, 8)}...${accessToken.substring(accessToken.length - 4)} (len=${accessToken.length})`;
+    const debug: any = { postId, tokenPreview, steps: [] };
+
+    // 1) Inspect token (type, app, expiry, scopes)
+    try {
+      const debugTokenUrl = `https://graph.facebook.com/v21.0/debug_token?input_token=${accessToken}&access_token=${accessToken}`;
+      const dbgRes = await fetch(debugTokenUrl);
+      const dbgJson = await dbgRes.json();
+      debug.token_info = dbgJson?.data ?? dbgJson;
+      console.log('[fetch-comments] debug_token:', JSON.stringify(dbgJson));
+    } catch (e) {
+      debug.token_info_error = (e as Error).message;
+    }
+
+    // 2) Inspect post (owner, media_type, comments_count)
+    try {
+      const postInfoUrl = `https://graph.facebook.com/v21.0/${postId}?fields=id,media_type,media_product_type,comments_count,timestamp,owner,username,permalink&access_token=${accessToken}`;
+      const piRes = await fetch(postInfoUrl);
+      const piJson = await piRes.json();
+      debug.post_info = piJson;
+      console.log('[fetch-comments] post_info:', JSON.stringify(piJson));
+    } catch (e) {
+      debug.post_info_error = (e as Error).message;
+    }
+
+    // 3) Fetch comments
     const url = `https://graph.facebook.com/v21.0/${postId}/comments?fields=id,text,username,timestamp&access_token=${accessToken}`;
-    console.log(`Fetching comments for post ${postId}`);
+    console.log(`[fetch-comments] GET ${url.replace(accessToken, tokenPreview)}`);
 
     const response = await fetch(url);
     const data = await response.json();
+    debug.graph_status = response.status;
+    debug.graph_response = data;
+    console.log('[fetch-comments] graph response status:', response.status, 'body:', JSON.stringify(data));
 
     if (!response.ok) {
-      console.error('Graph API error:', data);
-      return new Response(JSON.stringify({ error: 'Failed to fetch comments from Instagram', details: data }), {
+      console.error('[fetch-comments] Graph API error:', data);
+      return new Response(JSON.stringify({ error: 'Failed to fetch comments from Instagram', debug }), {
         status: response.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
       });
     }
 
     const comments = data.data || [];
-    console.log(`Fetched ${comments.length} comments for post ${postId}`);
+    console.log(`[fetch-comments] Fetched ${comments.length} comments for post ${postId}`);
 
     // Upsert comments into database
     let inserted = 0;
+    const upsertErrors: any[] = [];
     for (const comment of comments) {
       const { error } = await supabaseService
         .from('comments')
@@ -78,17 +108,20 @@ Deno.serve(async (req): Promise<Response> => {
         }, { onConflict: 'instagram_comment_id' });
 
       if (error) {
-        console.error('Error upserting comment:', error);
+        console.error('[fetch-comments] upsert error:', error);
+        upsertErrors.push(error);
       } else {
         inserted++;
       }
     }
+    debug.upsert_errors = upsertErrors;
 
     return new Response(JSON.stringify({
       success: true,
       total_fetched: comments.length,
       total_stored: inserted,
-      comments: comments
+      comments,
+      debug,
     }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' }
     });
