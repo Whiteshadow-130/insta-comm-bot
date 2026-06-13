@@ -180,6 +180,37 @@ const AccountsPage = () => {
     }
   };
 
+  const handleReauthenticate = async () => {
+    if (!reauthAccount || !newToken.trim()) return;
+    setSavingToken(true);
+    try {
+      const { error } = await supabase
+        .from('connected_accounts')
+        .update({ access_token: newToken.trim(), is_active: true })
+        .eq('id', reauthAccount.id);
+
+      if (error) throw error;
+
+      toast({
+        title: "Token updated",
+        description: `Access token refreshed for ${reauthAccount.account_name}`,
+      });
+      setReauthAccount(null);
+      setNewToken("");
+      fetchConnectedAccounts();
+    } catch (error: any) {
+      console.error('Error updating token:', error);
+      toast({
+        title: "Error",
+        description: error.message || "Failed to update access token",
+        variant: "destructive",
+      });
+    } finally {
+      setSavingToken(false);
+    }
+  };
+
+
   const filteredAccounts = accounts.filter(account =>
     account.account_name.toLowerCase().includes(searchTerm.toLowerCase())
   );
