@@ -9,7 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import FacebookAppForm from "./FacebookAppForm";
 import UserFacebookApps from "./UserFacebookApps";
-import { 
+import {
   Instagram,
   Facebook,
   Plus,
@@ -20,8 +20,11 @@ import {
   ExternalLink,
   Settings,
   RefreshCw,
-  Link
+  Link,
+  KeyRound
 } from "lucide-react";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 
 interface ConnectedAccount {
   id: string;
