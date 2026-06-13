@@ -9,7 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import FacebookAppForm from "./FacebookAppForm";
 import UserFacebookApps from "./UserFacebookApps";
-import { 
+import {
   Instagram,
   Facebook,
   Plus,
@@ -20,8 +20,11 @@ import {
   ExternalLink,
   Settings,
   RefreshCw,
-  Link
+  Link,
+  KeyRound
 } from "lucide-react";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 
 interface ConnectedAccount {
   id: string;
@@ -39,6 +42,9 @@ const AccountsPage = () => {
   const [accounts, setAccounts] = useState<ConnectedAccount[]>([]);
   const [loading, setLoading] = useState(true);
   const [isConnectDialogOpen, setIsConnectDialogOpen] = useState(false);
+  const [reauthAccount, setReauthAccount] = useState<ConnectedAccount | null>(null);
+  const [newToken, setNewToken] = useState("");
+  const [savingToken, setSavingToken] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -174,6 +180,37 @@ const AccountsPage = () => {
     }
   };
 
+  const handleReauthenticate = async () => {
+    if (!reauthAccount || !newToken.trim()) return;
+    setSavingToken(true);
+    try {
+      const { error } = await supabase
+        .from('connected_accounts')
+        .update({ access_token: newToken.trim(), is_active: true })
+        .eq('id', reauthAccount.id);
+
+      if (error) throw error;
+
+      toast({
+        title: "Token updated",
+        description: `Access token refreshed for ${reauthAccount.account_name}`,
+      });
+      setReauthAccount(null);
+      setNewToken("");
+      fetchConnectedAccounts();
+    } catch (error: any) {
+      console.error('Error updating token:', error);
+      toast({
+        title: "Error",
+        description: error.message || "Failed to update access token",
+        variant: "destructive",
+      });
+    } finally {
+      setSavingToken(false);
+    }
+  };
+
+
   const filteredAccounts = accounts.filter(account =>
     account.account_name.toLowerCase().includes(searchTerm.toLowerCase())
   );
@@ -298,6 +335,14 @@ const AccountsPage = () => {
                   >
                     <RefreshCw className="w-4 h-4" />
                   </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    title="Re-authenticate (update access token)"
+                    onClick={() => { setReauthAccount(account); setNewToken(""); }}
+                  >
+                    <KeyRound className="w-4 h-4" />
+                  </Button>
                   <Button variant="ghost" size="sm">
                     <Settings className="w-4 h-4" />
                   </Button>
@@ -375,6 +420,39 @@ const AccountsPage = () => {
           </Button>
         </Card>
       )}
+
+      {/* Re-authenticate dialog */}
+      <Dialog open={!!reauthAccount} onOpenChange={(open) => { if (!open) { setReauthAccount(null); setNewToken(""); } }}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Re-authenticate {reauthAccount?.account_name}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              Paste a fresh access token for this account. For Instagram/Facebook Page automation, use a long-lived <strong>Page Access Token</strong> with scopes like <code>instagram_basic</code>, <code>instagram_manage_comments</code>, <code>instagram_manage_messages</code>, <code>pages_messaging</code>, and <code>pages_read_engagement</code>.
+            </p>
+            <div className="space-y-2">
+              <Label htmlFor="new-token">New Access Token</Label>
+              <Textarea
+                id="new-token"
+                value={newToken}
+                onChange={(e) => setNewToken(e.target.value)}
+                placeholder="EAAG..."
+                rows={5}
+                className="font-mono text-xs"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => { setReauthAccount(null); setNewToken(""); }} disabled={savingToken}>
+                Cancel
+              </Button>
+              <Button onClick={handleReauthenticate} disabled={!newToken.trim() || savingToken}>
+                {savingToken ? "Updating..." : "Update Token"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
