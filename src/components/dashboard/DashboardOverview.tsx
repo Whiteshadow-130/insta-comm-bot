@@ -5,14 +5,15 @@ import { useRealTimeStats, useRealTimeCampaigns, useRealTimeActivity } from "@/h
 import { 
   MessageSquare, 
   TrendingUp, 
-  Users, 
+  Users,
   Activity,
   Instagram,
   Facebook,
   Play,
   Pause,
   MoreHorizontal,
-  ArrowUpRight
+  ArrowUpRight,
+  Info
 } from "lucide-react";
 
 const DashboardOverview = () => {
