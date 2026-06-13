@@ -5,14 +5,15 @@ import { useRealTimeStats, useRealTimeCampaigns, useRealTimeActivity } from "@/h
 import { 
   MessageSquare, 
   TrendingUp, 
-  Users, 
+  Users,
   Activity,
   Instagram,
   Facebook,
   Play,
   Pause,
   MoreHorizontal,
-  ArrowUpRight
+  ArrowUpRight,
+  Info
 } from "lucide-react";
 
 const DashboardOverview = () => {
@@ -66,6 +67,37 @@ const DashboardOverview = () => {
         <Button variant="secondary" size="lg">
           Create New Campaign
         </Button>
+      </div>
+
+      {/* Token Source Note */}
+      <div className="flex items-start gap-3 p-4 rounded-lg border border-border bg-card">
+        <Info className="w-5 h-5 text-primary shrink-0 mt-0.5" />
+        <div className="text-sm text-muted-foreground space-y-1">
+          <p>
+            <span className="font-medium text-card-foreground">connected_accounts access_token</span> get from{" "}
+            <a
+              href="https://business.facebook.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-primary hover:underline"
+            >
+              https://business.facebook.com
+            </a>{" "}
+            System users
+          </p>
+          <p>
+            <span className="font-medium text-card-foreground">page_app_token</span> get from{" "}
+            <a
+              href="https://developers.facebook.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-primary hover:underline"
+            >
+              https://developers.facebook.com
+            </a>{" "}
+            API setup with Instagram business login
+          </p>
+        </div>
       </div>
 
       {/* Stats Grid */}
