@@ -335,6 +335,14 @@ const AccountsPage = () => {
                   >
                     <RefreshCw className="w-4 h-4" />
                   </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    title="Re-authenticate (update access token)"
+                    onClick={() => { setReauthAccount(account); setNewToken(""); }}
+                  >
+                    <KeyRound className="w-4 h-4" />
+                  </Button>
                   <Button variant="ghost" size="sm">
                     <Settings className="w-4 h-4" />
                   </Button>
