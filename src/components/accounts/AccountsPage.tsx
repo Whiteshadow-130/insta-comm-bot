@@ -42,6 +42,9 @@ const AccountsPage = () => {
   const [accounts, setAccounts] = useState<ConnectedAccount[]>([]);
   const [loading, setLoading] = useState(true);
   const [isConnectDialogOpen, setIsConnectDialogOpen] = useState(false);
+  const [reauthAccount, setReauthAccount] = useState<ConnectedAccount | null>(null);
+  const [newToken, setNewToken] = useState("");
+  const [savingToken, setSavingToken] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
