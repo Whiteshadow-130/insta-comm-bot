@@ -420,6 +420,39 @@ const AccountsPage = () => {
           </Button>
         </Card>
       )}
+
+      {/* Re-authenticate dialog */}
+      <Dialog open={!!reauthAccount} onOpenChange={(open) => { if (!open) { setReauthAccount(null); setNewToken(""); } }}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Re-authenticate {reauthAccount?.account_name}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              Paste a fresh access token for this account. For Instagram/Facebook Page automation, use a long-lived <strong>Page Access Token</strong> with scopes like <code>instagram_basic</code>, <code>instagram_manage_comments</code>, <code>instagram_manage_messages</code>, <code>pages_messaging</code>, and <code>pages_read_engagement</code>.
+            </p>
+            <div className="space-y-2">
+              <Label htmlFor="new-token">New Access Token</Label>
+              <Textarea
+                id="new-token"
+                value={newToken}
+                onChange={(e) => setNewToken(e.target.value)}
+                placeholder="EAAG..."
+                rows={5}
+                className="font-mono text-xs"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => { setReauthAccount(null); setNewToken(""); }} disabled={savingToken}>
+                Cancel
+              </Button>
+              <Button onClick={handleReauthenticate} disabled={!newToken.trim() || savingToken}>
+                {savingToken ? "Updating..." : "Update Token"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
