@@ -104,9 +104,22 @@ Deno.serve(async (req): Promise<Response> => {
           .replace(/\{\{comment_text\}\}/g, commentText || '');
 
         const messageUrl = `https://graph.instagram.com/v23.0/${account.account_id}/messages`;
+        const buttonUrl = typeof rule.button_url === 'string' ? rule.button_url.trim() : '';
+        const buttonTitle = (campaign.name || 'Link').trim().slice(0, 20) || 'Link';
         const messagePayload = {
           recipient: { comment_id: commentId },
-          message: { text: personalizedMessage }
+          message: buttonUrl
+            ? {
+                attachment: {
+                  type: 'template',
+                  payload: {
+                    template_type: 'button',
+                    text: personalizedMessage,
+                    buttons: [{ type: 'web_url', url: buttonUrl, title: buttonTitle }]
+                  }
+                }
+              }
+            : { text: personalizedMessage }
         };
 
         console.log('Sending auto DM:', { messageUrl, messagePayload });

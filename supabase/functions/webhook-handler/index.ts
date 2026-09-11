@@ -244,7 +244,8 @@ async function sendStoryReplyDM(
       .replace(/\{\{username\}\}/g, senderId)
       .replace(/\{\{comment_text\}\}/g, messageText);
 
-    const buttonUrl = rule.button_url || '';
+    const buttonUrl = typeof rule.button_url === 'string' ? rule.button_url.trim() : '';
+    const buttonTitle = (campaign.name || 'Link').trim().slice(0, 20) || 'Link';
 
     // Build message payload
     let messagePayload: any;
@@ -262,7 +263,7 @@ async function sendStoryReplyDM(
                 {
                   type: 'web_url',
                   url: buttonUrl,
-                  title: 'Open Link'
+                  title: buttonTitle
                 }
               ]
             }
@@ -395,7 +396,16 @@ async function handleComment(supabaseService: any, commentData: any): Promise<st
             if (!isFollowing) continue;
           }
 
-          const dmSentSuccessfully = await sendDirectMessage(supabaseService, campaign, from, rule.dm_template, comment_id, message, post_id);
+          const dmSentSuccessfully = await sendDirectMessage(
+            supabaseService,
+            campaign,
+            from,
+            rule.dm_template,
+            rule.button_url,
+            comment_id,
+            message,
+            post_id
+          );
 
           if (dmSentSuccessfully) {
             dmSent = true;
@@ -461,7 +471,7 @@ async function checkFollowerStatus(supabaseService: any, platform: string, userI
   } catch { return true; }
 }
 
-async function sendDirectMessage(supabaseService: any, campaign: any, recipient: any, template: string, commentId: string, commentText: string, postId: string) {
+async function sendDirectMessage(supabaseService: any, campaign: any, recipient: any, template: string, buttonUrlValue: string | null, commentId: string, commentText: string, postId: string) {
   try {
     const { data: account, error: accountError } = await supabaseService
       .from('connected_accounts')
@@ -494,10 +504,25 @@ async function sendDirectMessage(supabaseService: any, campaign: any, recipient:
       .replace(/\{\{account_name\}\}/g, accountName);
 
     const messageUrl = `https://graph.instagram.com/v23.0/${account.account_id}/messages`;
+    const buttonUrl = typeof buttonUrlValue === 'string' ? buttonUrlValue.trim() : '';
+    const buttonTitle = (campaign.name || 'Link').trim().slice(0, 20) || 'Link';
     const messagePayload = {
       recipient: { comment_id: commentId },
-      message: { text: personalizedMessage }
+      message: buttonUrl
+        ? {
+            attachment: {
+              type: 'template',
+              payload: {
+                template_type: 'button',
+                text: personalizedMessage,
+                buttons: [{ type: 'web_url', url: buttonUrl, title: buttonTitle }]
+              }
+            }
+          }
+        : { text: personalizedMessage }
     };
+
+    console.log('Sending comment DM:', JSON.stringify({ messageUrl, messagePayload }));
 
     const response = await fetch(messageUrl, {
       method: 'POST',

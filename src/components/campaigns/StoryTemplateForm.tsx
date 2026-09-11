@@ -10,6 +10,7 @@ interface StoryTemplateFormProps {
   onReplyTextChange: (text: string) => void;
   buttonUrl: string;
   onButtonUrlChange: (url: string) => void;
+  buttonTitle: string;
 }
 
 const StoryTemplateForm = ({
@@ -17,6 +18,7 @@ const StoryTemplateForm = ({
   onReplyTextChange,
   buttonUrl,
   onButtonUrlChange,
+  buttonTitle,
 }: StoryTemplateFormProps) => {
   const previewText = replyText
     .replace(/\{\{username\}\}/g, '1295265552336920')
@@ -58,7 +60,7 @@ const StoryTemplateForm = ({
               onChange={(e) => onButtonUrlChange(e.target.value)}
             />
             <p className="text-xs text-muted-foreground mt-1">
-              If provided, a button with "Open Link" will be added to the message.
+              If provided, a link button will be added to the message.
             </p>
           </div>
         </div>
@@ -71,7 +73,7 @@ const StoryTemplateForm = ({
             {buttonUrl && (
               <div className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium">
                 <Link className="w-3 h-3" />
-                Open Link
+                {buttonTitle.trim().slice(0, 20) || 'Link'}
               </div>
             )}
           </Card>
