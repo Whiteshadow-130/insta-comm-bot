@@ -329,7 +329,7 @@ const CreateCampaignForm = ({ onClose, editingCampaign, onSuccess }: {
           trigger_comment: commentConditions.type === 'any' ? '' : commentConditions.keywords.join(','),
           dm_template: isStory ? (storyReplyText || 'Thanks for replying!') : template,
           check_follow_status: commentConditions.checkFollowStatus,
-          button_url: isStory ? storyButtonUrl : null,
+          button_url: storyButtonUrl.trim() || null,
           reply_text: isStory ? storyReplyText : null,
           updated_at: new Date().toISOString()
         }).eq('campaign_id', editingCampaign.id);
@@ -346,7 +346,7 @@ const CreateCampaignForm = ({ onClose, editingCampaign, onSuccess }: {
           dm_template: isStory ? (storyReplyText || 'Thanks for replying!') : template,
           check_follow_status: commentConditions.checkFollowStatus,
           is_active: true,
-          button_url: isStory ? storyButtonUrl : null,
+          button_url: storyButtonUrl.trim() || null,
           reply_text: isStory ? storyReplyText : null,
         });
 
@@ -476,6 +476,19 @@ const CreateCampaignForm = ({ onClose, editingCampaign, onSuccess }: {
           <DMTemplateManager selectedTemplate={selectedTemplate}
             onTemplateSelect={(id, content) => { setSelectedTemplate(id); setCustomTemplate(content); }}
             customTemplate={customTemplate} onCustomTemplateChange={setCustomTemplate} />
+          <div>
+            <Label className="text-sm font-medium text-card-foreground">Button URL (optional)</Label>
+            <Input
+              type="url"
+              placeholder="https://example.com/your-link"
+              className="mt-1"
+              value={storyButtonUrl}
+              onChange={(event) => setStoryButtonUrl(event.target.value)}
+            />
+            <p className="text-xs text-muted-foreground mt-1">
+              Adds a link button named after this campaign. Without a URL, the DM is sent as plain text.
+            </p>
+          </div>
         </div>
       )}
 

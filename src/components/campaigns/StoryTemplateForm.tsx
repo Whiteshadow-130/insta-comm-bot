@@ -58,7 +58,7 @@ const StoryTemplateForm = ({
               onChange={(e) => onButtonUrlChange(e.target.value)}
             />
             <p className="text-xs text-muted-foreground mt-1">
-              If provided, a button with "Open Link" will be added to the message.
+              If provided, a link button will be added to the message.
             </p>
           </div>
         </div>
