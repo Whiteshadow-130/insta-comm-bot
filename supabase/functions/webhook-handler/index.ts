@@ -244,8 +244,7 @@ async function sendStoryReplyDM(
       .replace(/\{\{username\}\}/g, senderId)
       .replace(/\{\{comment_text\}\}/g, messageText);
 
-    const buttonUrl = typeof rule.button_url === 'string' ? rule.button_url.trim() : '';
-    const buttonTitle = (campaign.name || 'Link').trim().slice(0, 20) || 'Link';
+    const buttonUrl = rule.button_url || '';
 
     // Build message payload
     let messagePayload: any;
@@ -263,7 +262,7 @@ async function sendStoryReplyDM(
                 {
                   type: 'web_url',
                   url: buttonUrl,
-                  title: buttonTitle
+                  title: 'Open Link'
                 }
               ]
             }
@@ -396,16 +395,8 @@ async function handleComment(supabaseService: any, commentData: any): Promise<st
             if (!isFollowing) continue;
           }
 
-          const dmSentSuccessfully = await sendDirectMessage(
-            supabaseService,
-            campaign,
-            from,
-            rule.dm_template,
-            rule.button_url,
-            comment_id,
-            message,
-            post_id
-          );
+          //const dmSentSuccessfully = await sendDirectMessage(supabaseService, campaign, from, rule.dm_template, comment_id, message, post_id);
+          const dmSentSuccessfully = await sendDirectMessage(supabaseService, campaign, from, rule.dm_template, comment_id, message, post_id, rule.button_url);
 
           if (dmSentSuccessfully) {
             dmSent = true;
@@ -471,7 +462,7 @@ async function checkFollowerStatus(supabaseService: any, platform: string, userI
   } catch { return true; }
 }
 
-async function sendDirectMessage(supabaseService: any, campaign: any, recipient: any, template: string, buttonUrlValue: string | null, commentId: string, commentText: string, postId: string) {
+async function sendDirectMessage(supabaseService: any, campaign: any, recipient: any, template: string, commentId: string, commentText: string, postId: string, buttonUrl?: string) {
   try {
     const { data: account, error: accountError } = await supabaseService
       .from('connected_accounts')
@@ -504,25 +495,35 @@ async function sendDirectMessage(supabaseService: any, campaign: any, recipient:
       .replace(/\{\{account_name\}\}/g, accountName);
 
     const messageUrl = `https://graph.instagram.com/v23.0/${account.account_id}/messages`;
-    const buttonUrl = typeof buttonUrlValue === 'string' ? buttonUrlValue.trim() : '';
-    const buttonTitle = (campaign.name || 'Link').trim().slice(0, 20) || 'Link';
-    const messagePayload = {
-      recipient: { comment_id: commentId },
-      message: buttonUrl
-        ? {
-            attachment: {
-              type: 'template',
-              payload: {
-                template_type: 'button',
-                text: personalizedMessage,
-                buttons: [{ type: 'web_url', url: buttonUrl, title: buttonTitle }]
-              }
+
+    // 👇 body structure ab story reply jaisi — button template agar button_url hai, warna plain text
+    let messagePayload: any;
+    if (buttonUrl) {
+      messagePayload = {
+        recipient: { comment_id: commentId },
+        message: {
+          attachment: {
+            type: 'template',
+            payload: {
+              template_type: 'button',
+              text: personalizedMessage,
+              buttons: [
+                {
+                  type: 'web_url',
+                  url: buttonUrl,
+                  title: 'Open Link'
+                }
+              ]
             }
           }
-        : { text: personalizedMessage }
-    };
-
-    console.log('Sending comment DM:', JSON.stringify({ messageUrl, messagePayload }));
+        }
+      };
+    } else {
+      messagePayload = {
+        recipient: { comment_id: commentId },
+        message: { text: personalizedMessage }
+      };
+    }
 
     const response = await fetch(messageUrl, {
       method: 'POST',
@@ -545,7 +546,6 @@ async function sendDirectMessage(supabaseService: any, campaign: any, recipient:
       return true;
     } else {
       console.error('Failed to send DM:', result);
-      // Log the full error response for debugging
       await logApiCall(supabaseService, {
         user_id: campaign.user_id,
         function_name: 'webhook-handler',
