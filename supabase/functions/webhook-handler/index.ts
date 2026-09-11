@@ -244,7 +244,8 @@ async function sendStoryReplyDM(
       .replace(/\{\{username\}\}/g, senderId)
       .replace(/\{\{comment_text\}\}/g, messageText);
 
-    const buttonUrl = rule.button_url || '';
+    const buttonUrl = typeof rule.button_url === 'string' ? rule.button_url.trim() : '';
+    const buttonTitle = (campaign.name || 'Link').trim().slice(0, 20) || 'Link';
 
     // Build message payload
     let messagePayload: any;
@@ -262,7 +263,7 @@ async function sendStoryReplyDM(
                 {
                   type: 'web_url',
                   url: buttonUrl,
-                  title: 'Open Link'
+                  title: buttonTitle
                 }
               ]
             }

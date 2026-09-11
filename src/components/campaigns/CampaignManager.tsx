@@ -499,7 +499,8 @@ const CreateCampaignForm = ({ onClose, editingCampaign, onSuccess }: {
             <p className="text-sm text-muted-foreground">Configure the automated reply with optional button link</p>
           </div>
           <StoryTemplateForm replyText={storyReplyText} onReplyTextChange={setStoryReplyText}
-            buttonUrl={storyButtonUrl} onButtonUrlChange={setStoryButtonUrl} />
+            buttonUrl={storyButtonUrl} onButtonUrlChange={setStoryButtonUrl}
+            buttonTitle={formData.name} />
         </div>
       )}
 
